@@ -30,7 +30,8 @@ w.eval(inline);
   console.log('practice stage has card',!!w.document.querySelector('#stage .card'));
   console.log('rec keys',Object.keys(F.DB.rec)); console.log('tabs',[...w.document.querySelectorAll('#tabs .tab')].map(b=>b.textContent).join(' | '));
   F.show('decks');
-  console.log('deck rows',w.document.querySelectorAll('.deck-row').length, w.document.querySelector('.deck-row').textContent.replace(/\s+/g,' ').slice(0,120));
+  console.log('deck packs',w.document.querySelectorAll('#packStage .pack').length, w.document.getElementById('packInfo').textContent.replace(/\s+/g,' ').slice(0,120));
+  console.log('pack dots',w.document.querySelectorAll('#packDots .pack-dot').length,'center pack',!!w.document.querySelector('#packStage .pack.is-center'));
   // custom qa deck + self grade + isolation
   const deck=w.DeckCore.normalizeDeck({id:'deck-qa',title:'问答测试',cards:[{id:'c1',type:'qa',stem:'水的化学式？',answer:'H2O'}]});
   F.DB.decks.push(deck); F.applyDeck(deck); F.show('practice');

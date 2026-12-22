@@ -784,6 +784,37 @@ img{max-width:100%}
 .deck-main b{font-size:15.5px;color:var(--ink)}
 .deck-main .sub2{font-size:12px;color:var(--ink-faint);margin-top:2px}
 .deck-actions{display:flex;gap:7px;flex-wrap:wrap}
+/* ---------- 卡包转盘（封面流） ---------- */
+.pack-stage{position:relative;height:310px;margin:8px 0 2px;perspective:1200px;perspective-origin:50% 42%;overflow:hidden;user-select:none;-webkit-user-select:none}
+.pack{position:absolute;left:50%;top:50%;width:214px;height:276px;margin:-138px 0 0 -107px;border-radius:18px;cursor:pointer;overflow:hidden;color:#fff;box-shadow:0 18px 40px rgba(13,33,55,.28);transition:transform .5s cubic-bezier(.22,.8,.28,1),opacity .4s ease,box-shadow .4s ease;will-change:transform;transform-style:preserve-3d}
+.pack::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 80% at 20% 0%,rgba(255,255,255,.26),transparent 55%),repeating-linear-gradient(135deg,rgba(255,255,255,.06) 0 10px,transparent 10px 20px);pointer-events:none}
+.pack::after{content:"";position:absolute;left:0;top:0;bottom:0;width:10px;background:linear-gradient(90deg,rgba(0,0,0,.3),rgba(0,0,0,0));pointer-events:none}
+.pack.is-center{box-shadow:0 26px 60px rgba(13,33,55,.42)}
+.pack-inner{position:relative;z-index:2;height:100%;padding:18px 18px 16px;display:flex;flex-direction:column}
+.pack-top{display:flex;align-items:center;justify-content:space-between;font-family:var(--font-mono);font-size:10px;letter-spacing:.18em;opacity:.85}
+.pack-ico{font-size:36px;margin:20px 0 8px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.25))}
+.pack-title{font-family:var(--font-display);font-size:19px;line-height:1.35;letter-spacing:.02em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pack-meta{margin-top:auto;font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;opacity:.92;line-height:1.75}
+.pack-badge{position:absolute;right:12px;top:12px;z-index:3;background:rgba(255,255,255,.94);color:#0d2137;font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;letter-spacing:.06em}
+.pack-badge.sample{background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.55)}
+.pack-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:4px}
+.pack-arrow{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--rule);background:#fff;color:var(--ink);font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center;transition:.18s;flex:none}
+.pack-arrow:hover{border-color:var(--ink);transform:translateY(-1px)}
+.pack-dots{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:60%}
+.pack-dot{width:7px;height:7px;border-radius:50%;background:#c9d6e4;border:none;padding:0;cursor:pointer;transition:.2s}
+.pack-dot.on{background:var(--blue);width:20px;border-radius:999px}
+.pack-info{text-align:center;margin:14px 0 4px}
+.pack-info h4{font-family:var(--font-display);font-size:20px;letter-spacing:.02em;margin-bottom:4px}
+.pack-info p{font-size:12.5px;color:var(--ink-faint);line-height:1.7}
+.pack-actions{justify-content:center;margin-top:12px;margin-bottom:0}
+@media (max-width:760px){
+  .pack-stage{height:258px}
+  .pack{width:172px;height:224px;margin:-114px 0 0 -86px;border-radius:15px}
+  .pack-inner{padding:14px 14px 12px}
+  .pack-ico{font-size:27px;margin:12px 0 6px}
+  .pack-title{font-size:16px}
+  .pack-meta{font-size:10px}
+}
 .doc-text{min-height:180px;max-height:46vh;font-family:var(--font-body);font-size:14px;line-height:1.75;color:var(--ink)}
 .doc-guide{border:1px dashed var(--rule);border-radius:12px;background:#fff;padding:12px 14px;margin-bottom:12px}
 .doc-guide-head{font-size:12.5px;line-height:1.75;color:var(--ink-soft);margin-bottom:10px}
@@ -1055,10 +1086,23 @@ img{max-width:100%}
     <div class="home">
       <div class="panel">
         <div class="panel-head"><h3>我的卡组</h3>
-          <div class="panel-sub" style="margin:0;margin-left:auto">进度按卡组隔离，切换卡组不丢记录</div>
+          <div class="panel-sub" style="margin:0;margin-left:auto">左右滑动转盘选一套卡组，进度按卡组隔离</div>
         </div>
-        <div id="deckList"></div>
-        <div class="data-tools" style="margin-top:12px">
+        <div class="pack-stage" id="packStage"></div>
+        <div class="pack-nav">
+          <button class="pack-arrow" id="packPrev" aria-label="上一套卡组">‹</button>
+          <div class="pack-dots" id="packDots"></div>
+          <button class="pack-arrow" id="packNext" aria-label="下一套卡组">›</button>
+        </div>
+        <div class="pack-info" id="packInfo"></div>
+        <div class="data-tools pack-actions" id="packActions"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h3>导入卡组</h3>
+          <div class="panel-sub" style="margin:0;margin-left:auto">导入别人分享的卡组 JSON；从文档生成闪卡在下方</div>
+        </div>
+        <div class="data-tools" style="margin-bottom:0">
           <button class="btn btn-flip" id="btnImportDeck">⬆ 导入卡组 JSON</button>
           <input type="file" id="deckFileInput" accept=".json,application/json" style="display:none">
         </div>
@@ -1132,9 +1176,9 @@ img{max-width:100%}
 
 <div class="toast" id="toast"></div>
 
-<script src="js/deck-core.js?v=20261222-7"></script>
+<script src="js/deck-core.js?v=20261222-8"></script>
 <script>
-const APP_VERSION = '2026-12-22.7';
+const APP_VERSION = '2026-12-22.8';
 let QS = [];               // 当前卡组转换出的题目列表
 let SAMPLE_DECK = null;    // 示例卡组（decks/sample-hv.json 加载）
 const $ = s => document.querySelector(s);
@@ -1883,6 +1927,11 @@ document.getElementById('examSubmit').onclick = function(){ submitExam(false); }
 document.getElementById('examRestart').onclick = function(){ if(confirm('放弃当前这张卷，重新组卷？已答内容会清空。')) startExam(); };
 
 document.addEventListener('keydown', function(e){
+  if(state.view==='decks'){
+    if(e.key==='ArrowLeft'){ e.preventDefault(); movePack(-1); return; }
+    if(e.key==='ArrowRight'){ e.preventDefault(); movePack(1); return; }
+    return;
+  }
   if(state.view==='exam'){
     const ex = state.exam; if(!ex||ex.done) return;
     const q = ex.list[ex.idx]; const k = e.key;
@@ -1932,36 +1981,142 @@ function deckStats(deck){
   });
   return { total: qs.length, done: done, ok: ok };
 }
+/* ---- 卡包转盘（封面流） ---- */
+let packIdx = 0;
+const PACK_PALETTES = [
+  ['#1b62d6','#0f3f91'], ['#0b8a55','#075e3a'], ['#d97706','#9a4a04'], ['#7c3aed','#4c1d95'],
+  ['#db2777','#9d174d'], ['#0891b2','#155e75'], ['#dc2626','#991b1b'], ['#4f46e5','#312e81']
+];
+function packHash(s){ let h=0; for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0; return h; }
+function packPalette(d){ return PACK_PALETTES[packHash(String(d.id||d.title||'deck')) % PACK_PALETTES.length]; }
+function packIcon(d){
+  if(SAMPLE_DECK && d.id===SAMPLE_DECK.id) return '⚡';
+  const cards = d.cards || [];
+  const hasChoice = cards.some(function(c){ return c.type==='choice'; });
+  const hasJudge = cards.some(function(c){ return c.type==='judge'; });
+  const hasQa = cards.some(function(c){ return c.type==='qa'; });
+  if(hasChoice && hasJudge) return '📚';
+  if(hasChoice) return '🅰️';
+  if(hasJudge) return '✅';
+  if(hasQa) return '💬';
+  return '🗂️';
+}
+function packTypeText(d){
+  const cards = d.cards || [];
+  const j = cards.filter(function(c){ return c.type==='judge'; }).length;
+  const c = cards.filter(function(c){ return c.type==='choice'; }).length;
+  const q = cards.filter(function(c){ return c.type==='qa'; }).length;
+  return [j?'判断 '+j:'', c?'单选 '+c:'', q?'问答 '+q:''].filter(Boolean).join(' · ');
+}
+function layoutPacks(){
+  const stage = document.getElementById('packStage');
+  if(!stage) return;
+  const packs = stage.querySelectorAll('.pack');
+  const n = packs.length;
+  if(!n) return;
+  const w = stage.clientWidth || 800;
+  const spread = Math.max(92, Math.min(170, w * 0.19));
+  Array.prototype.forEach.call(packs, function(el, i){
+    let off = i - packIdx;
+    if(n > 2){
+      if(off > n/2) off -= n;
+      if(off < -n/2) off += n;
+    }
+    const abs = Math.abs(off);
+    const visible = abs <= 2;
+    const tx = off * spread;
+    const rot = off === 0 ? 0 : (off > 0 ? -38 : 38);
+    const scale = off === 0 ? 1 : Math.max(0.62, 1 - abs * 0.14);
+    const tz = off === 0 ? 60 : -abs * 90;
+    el.style.transform = 'translateX('+tx+'px) translateZ('+tz+'px) rotateY('+rot+'deg) scale('+scale+')';
+    el.style.opacity = visible ? (abs === 2 ? 0.45 : 1) : 0;
+    el.style.zIndex = String(20 - abs);
+    el.style.pointerEvents = visible ? 'auto' : 'none';
+    el.classList.toggle('is-center', off === 0);
+  });
+}
+function movePack(delta){
+  const list = allDecks();
+  if(!list.length) return;
+  packIdx = (packIdx + delta + list.length) % list.length;
+  renderDecks();
+}
 function renderDecks(){
-  const el = document.getElementById('deckList');
+  const stage = document.getElementById('packStage');
+  const dots = document.getElementById('packDots');
+  const info = document.getElementById('packInfo');
+  const actions = document.getElementById('packActions');
+  if(!stage) return;
   const list = allDecks();
   if(!list.length){
-    el.innerHTML = '<div class="wb-empty"><h3>还没有卡组</h3><p>导入一个卡组 JSON，或从下方文档生成。</p></div>';
+    stage.innerHTML = '';
+    dots.innerHTML = '';
+    info.innerHTML = '<div class="wb-empty"><h3>还没有卡组</h3><p>导入一个卡组 JSON，或从下方文档生成。</p></div>';
+    actions.innerHTML = '';
     return;
   }
-  el.innerHTML = list.map(function(d){
-    const st = deckStats(d);
+  const curIdx = list.findIndex(function(d){ return d.id === DB.currentDeckId; });
+  if(renderDecks._lastCur !== DB.currentDeckId){
+    renderDecks._lastCur = DB.currentDeckId;
+    if(curIdx >= 0) packIdx = curIdx;
+  }
+  if(packIdx < 0 || packIdx >= list.length) packIdx = 0;
+
+  stage.innerHTML = list.map(function(d, i){
+    const pal = packPalette(d);
     const isCur = d.id === DB.currentDeckId;
     const isSample = SAMPLE_DECK && d.id === SAMPLE_DECK.id;
-    return '<div class="deck-row'+(isCur?' current':'')+'">' +
-      '<div class="deck-main"><b>'+esc(d.title)+'</b>'+(isCur?' <span class="badge g">当前</span>':'')+(isSample?' <span class="badge b">示例</span>':'') +
-      '<div class="sub2">'+st.total+' 张卡 · 已练 '+st.done+' · 已掌握 '+st.ok+(d.source?' · '+esc(d.source):'')+'</div></div>' +
-      '<div class="deck-actions">' +
-      (isCur?'':'<button class="btn btn-next mini" data-deck-use="'+esc(d.id)+'">切换</button>') +
-      '<button class="btn btn-flip mini" data-deck-export="'+esc(d.id)+'">导出 JSON</button>' +
-      (isSample?'':'<button class="btn btn-flip mini" data-deck-edit="'+esc(d.id)+'">编辑</button>' +
-      '<button class="btn btn-prev mini" data-deck-del="'+esc(d.id)+'">删除</button>') +
+    const st = deckStats(d);
+    const badge = isCur ? '<span class="pack-badge">当前使用</span>' : (isSample ? '<span class="pack-badge sample">示例</span>' : '');
+    return '<div class="pack" data-pack="'+i+'" style="background:linear-gradient(150deg,'+pal[0]+','+pal[1]+')">' + badge +
+      '<div class="pack-inner">' +
+        '<div class="pack-top"><span>卡包 · DECK</span><span>'+String(i+1).padStart(2,'0')+'</span></div>' +
+        '<div class="pack-ico">'+packIcon(d)+'</div>' +
+        '<div class="pack-title">'+esc(d.title)+'</div>' +
+        '<div class="pack-meta">'+st.total+' 张卡 · 已掌握 '+st.ok+'<br>'+esc(packTypeText(d))+'</div>' +
       '</div></div>';
   }).join('');
-  el.querySelectorAll('[data-deck-use]').forEach(function(b){
+
+  dots.innerHTML = list.map(function(d, i){
+    return '<button class="pack-dot'+(i===packIdx?' on':'')+'" data-dot="'+i+'" aria-label="第 '+(i+1)+' 套卡组"></button>';
+  }).join('');
+
+  const sel = list[packIdx];
+  const st = deckStats(sel);
+  const isCur = sel.id === DB.currentDeckId;
+  const isSample = SAMPLE_DECK && sel.id === SAMPLE_DECK.id;
+  info.innerHTML = '<h4>'+esc(sel.title)+'</h4><p>'+st.total+' 张卡 · 已练 '+st.done+' · 已掌握 '+st.ok+(sel.source?' · '+esc(sel.source):'')+(isCur?' · <b style="color:var(--green)">当前使用</b>':'')+'</p>';
+  actions.innerHTML =
+    '<button class="btn btn-next" data-pack-use="'+esc(sel.id)+'">'+(isCur?'▶ 开始练习':'▶ 用这套卡组开始练习')+'</button>' +
+    '<button class="btn btn-flip" data-pack-export="'+esc(sel.id)+'">导出 JSON</button>' +
+    (isSample?'':'<button class="btn btn-flip" data-pack-edit="'+esc(sel.id)+'">编辑</button>' +
+    '<button class="btn btn-prev" data-pack-del="'+esc(sel.id)+'">删除</button>');
+
+  layoutPacks();
+
+  stage.querySelectorAll('.pack').forEach(function(p){
+    p.onclick = function(){
+      const i = Number(p.dataset.pack);
+      if(i === packIdx){
+        const d = list[i];
+        if(d){ applyDeck(d); renderDecks(); toast('已切换到卡组「'+d.title+'」'); show('practice'); }
+      } else {
+        packIdx = i; renderDecks();
+      }
+    };
+  });
+  dots.querySelectorAll('[data-dot]').forEach(function(b){
+    b.onclick = function(){ packIdx = Number(b.dataset.dot); renderDecks(); };
+  });
+  actions.querySelectorAll('[data-pack-use]').forEach(function(b){
     b.onclick = function(){
-      const d = allDecks().filter(function(x){ return x.id===b.dataset.deckUse; })[0];
+      const d = list.filter(function(x){ return x.id===b.dataset.packUse; })[0];
       if(d){ applyDeck(d); renderDecks(); toast('已切换到卡组「'+d.title+'」'); show('practice'); }
     };
   });
-  el.querySelectorAll('[data-deck-export]').forEach(function(b){
+  actions.querySelectorAll('[data-pack-export]').forEach(function(b){
     b.onclick = function(){
-      const d = allDecks().filter(function(x){ return x.id===b.dataset.deckExport; })[0];
+      const d = list.filter(function(x){ return x.id===b.dataset.packExport; })[0];
       if(!d) return;
       const blob = new Blob([JSON.stringify(d, null, 1)], {type:'application/json'});
       const a = document.createElement('a');
@@ -1972,15 +2127,15 @@ function renderDecks(){
       toast('已导出卡组 JSON');
     };
   });
-  el.querySelectorAll('[data-deck-edit]').forEach(function(b){
+  actions.querySelectorAll('[data-pack-edit]').forEach(function(b){
     b.onclick = function(){
-      const d = DB.decks.filter(function(x){ return x.id===b.dataset.deckEdit; })[0];
+      const d = DB.decks.filter(function(x){ return x.id===b.dataset.packEdit; })[0];
       if(d) openEditor(d.cards.map(function(c){ return JSON.parse(JSON.stringify(c)); }), d.title, d.id, d.source);
     };
   });
-  el.querySelectorAll('[data-deck-del]').forEach(function(b){
+  actions.querySelectorAll('[data-pack-del]').forEach(function(b){
     b.onclick = function(){
-      const d = DB.decks.filter(function(x){ return x.id===b.dataset.deckDel; })[0];
+      const d = DB.decks.filter(function(x){ return x.id===b.dataset.packDel; })[0];
       if(!d) return;
       if(!confirm('删除卡组「'+d.title+'」？该卡组的练习进度也会一并删除，无法恢复。')) return;
       DB.decks = DB.decks.filter(function(x){ return x.id!==d.id; });
@@ -1991,6 +2146,7 @@ function renderDecks(){
         const next = currentDeck();
         if(next) applyDeck(next, true); else { QS=[]; }
       }
+      packIdx = 0;
       save(); renderDecks(); updateMeta();
       toast('已删除卡组');
     };
@@ -2258,6 +2414,18 @@ const AI_REWRITE_PROMPT_EXAM = [
 ].join('\n');
 
 function bindDecksUI(){
+  document.getElementById('packPrev').onclick = function(){ movePack(-1); };
+  document.getElementById('packNext').onclick = function(){ movePack(1); };
+  const stageEl = document.getElementById('packStage');
+  let packTouchX = null;
+  stageEl.addEventListener('touchstart', function(e){ packTouchX = e.touches[0].clientX; }, {passive:true});
+  stageEl.addEventListener('touchend', function(e){
+    if(packTouchX == null) return;
+    const dx = e.changedTouches[0].clientX - packTouchX;
+    packTouchX = null;
+    if(Math.abs(dx) > 40) movePack(dx < 0 ? 1 : -1);
+  });
+  window.addEventListener('resize', function(){ if(state.view==='decks') layoutPacks(); });
   document.getElementById('btnImportDeck').onclick = function(){ document.getElementById('deckFileInput').click(); };
   document.getElementById('deckFileInput').onchange = function(e){
     if(e.target.files && e.target.files[0]) importDeckFile(e.target.files[0]);
