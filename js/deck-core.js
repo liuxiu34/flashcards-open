@@ -679,7 +679,7 @@
       var ansOnlyM = !ansM && line.match(ANS_ONLY_RE);
       var expM = line.match(EXPLAIN_RE);
       var expOnlyM = !expM && line.match(EXPLAIN_ONLY_RE);
-      var qM = line.match(/^\s*(?:问|Q)\s*[:：]\s*(.+)$/i);
+      var qM = line.match(/^\s*(?:第?\s*\d+\s*[题.、．)）]|\(\d+\)|（\d+）)?\s*(?:问|Q)\s*[:：]\s*(.+)$/i);
       var aM = line.match(/^\s*(?:答|A)\s*[:：]\s*(.+)$/i);
 
       // 上一行是「答案：」单独一行，这一行就是答案

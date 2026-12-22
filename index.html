@@ -1132,9 +1132,9 @@ img{max-width:100%}
 
 <div class="toast" id="toast"></div>
 
-<script src="js/deck-core.js?v=20261222-6"></script>
+<script src="js/deck-core.js?v=20261222-7"></script>
 <script>
-const APP_VERSION = '2026-12-22.6';
+const APP_VERSION = '2026-12-22.7';
 let QS = [];               // 当前卡组转换出的题目列表
 let SAMPLE_DECK = null;    // 示例卡组（decks/sample-hv.json 加载）
 const $ = s => document.querySelector(s);
@@ -2060,14 +2060,14 @@ function docxHtmlToText(html){
       if(ansIdx < 0){
         rest.forEach(function(c, i){ if(ansIdx < 0 && c.length <= 12 && !/[。；;]/.test(c) && !headerRe.test(c)) ansIdx = i; });
       }
-      if(ansIdx >= 0){ answer = rest[ansIdx]; rest.splice(ansIdx, 1); }
-      if(rest.length){
-        let maxI = 0;
-        rest.forEach(function(c, i){ if(c.length > rest[maxI].length) maxI = i; });
-        stem = rest[maxI];
-        rest.splice(maxI, 1);
-        if(rest.length) explain = rest.join(' ');
+      let before = rest, after = [];
+      if(ansIdx >= 0){ answer = rest[ansIdx]; before = rest.slice(0, ansIdx); after = rest.slice(ansIdx + 1); }
+      if(before.length){
+        stem = before[0];
+        before = before.slice(1);
       }
+      const extra = before.concat(after).filter(function(c){ return !/^(?:易|中|难|简单|中等|困难|一般|低|高)$/.test(c); });
+      if(extra.length) explain = extra.join(' ');
       if(!stem) return;
       if(!answer && !options) return;
       questionRows++;
