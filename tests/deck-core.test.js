@@ -1,0 +1,122 @@
+/* deck-core 自测：node tests/deck-core.test.js */
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const DeckCore = require('../js/deck-core.js');
+
+let passed = 0;
+function ok(name, fn) { fn(); passed++; console.log('ok -', name); }
+
+/* 1. 卡组导入/导出往返 */
+ok('deck export/import roundtrip', () => {
+  const deck = DeckCore.normalizeDeck({
+    id: 'deck-test', title: '测试卡组', source: '自测',
+    cards: [
+      { id: 'a', type: 'judge', stem: '地球是圆的。', answer: '对' },
+      { id: 'b', type: 'choice', stem: '1+1=?', options: ['1', '2', '3'], answer: 'b' },
+      { id: 'c', type: 'qa', stem: '水的化学式？', answer: 'H2O' }
+    ]
+  });
+  const again = DeckCore.normalizeDeck(JSON.parse(JSON.stringify(deck)));
+  assert.strictEqual(again.cards.length, 3);
+  assert.strictEqual(again.cards[0].answer, '正确');
+  assert.strictEqual(again.cards[1].answer, 'B');
+  assert.strictEqual(again.cards[1].options[1].text, '2');
+  const qs = DeckCore.deckToQuestions(again);
+  assert.strictEqual(qs[0].type, '判断题');
+  assert.strictEqual(qs[1].answerLetter, 'B');
+  assert.strictEqual(qs[1].answerText, '2');
+  assert.strictEqual(qs[2].type, '问答卡');
+  assert.strictEqual(qs[2].answerText, 'H2O');
+});
+
+/* 2. 规则生成：选择 / 判断 / 填空 / 问答 */
+ok('parseQuestions rule generation', () => {
+  const text = [
+    '1. 设备编号中，罗马数字表示（）。',
+    'A. 设备顺序号',
+    'B. 设备数量',
+    'C. 安装单位编号',
+    '答案：C',
+    '',
+    '2. 装设接地线应佩戴棉纱手套。（×）',
+    '',
+    '3. 相线颜色应为____色。',
+    '答案：黄绿红',
+    '',
+    '问：水的沸点是多少？',
+    '答：100℃',
+    '',
+    '4. 这道选择题没有答案行',
+    'A. 甲',
+    'B. 乙'
+  ].join('\n');
+  const cards = DeckCore.parseQuestions(text);
+  assert.strictEqual(cards.length, 4, JSON.stringify(cards, null, 1));
+  assert.strictEqual(cards[0].type, 'choice');
+  assert.strictEqual(cards[0].answer, 'C');
+  assert.strictEqual(cards[0].options.length, 3);
+  assert.strictEqual(cards[1].type, 'judge');
+  assert.strictEqual(cards[1].answer, '错误');
+  assert.strictEqual(cards[2].type, 'qa');
+  assert.strictEqual(cards[2].answer, '黄绿红');
+  assert.strictEqual(cards[3].type, 'qa');
+  assert.strictEqual(cards[3].answer, '100℃');
+});
+
+/* 3. 手工圈选挖空 + 问答卡 */
+ok('cloze and qa card', () => {
+  const text = '装设接地线应佩戴绝缘手套。';
+  const start = text.indexOf('绝缘手套');
+  const card = DeckCore.clozeCard(text, start, start + 4);
+  assert.strictEqual(card.type, 'qa');
+  assert.strictEqual(card.answer, '绝缘手套');
+  assert.ok(card.stem.indexOf('____') >= 0);
+  assert.strictEqual(DeckCore.clozeCard(text, 2, 2), null);
+  assert.strictEqual(DeckCore.qaCard('', 'x'), null);
+  assert.strictEqual(DeckCore.qaCard('问题', '答案').answer, '答案');
+});
+
+/* 4. 进度隔离与旧键迁移 */
+ok('progress isolation and legacy key migration', () => {
+  assert.strictEqual(DeckCore.recKey('deckA', 'c1'), 'deckA:c1');
+  assert.notStrictEqual(DeckCore.recKey('deckA', 'c1'), DeckCore.recKey('deckB', 'c1'));
+  assert.strictEqual(DeckCore.migrateRecKey('809'), 'hv-electrician:q809');
+  assert.strictEqual(DeckCore.migrateRecKey('deckA:c1'), 'deckA:c1');
+});
+
+/* 5. qa 自评判分 */
+ok('qa self grading', () => {
+  const rec = { w: 0, r: 0, fav: false, last: null };
+  DeckCore.gradeQa(rec, true);
+  assert.strictEqual(rec.r, 1); assert.strictEqual(rec.last, 'right');
+  DeckCore.gradeQa(rec, false);
+  assert.strictEqual(rec.w, 1); assert.strictEqual(rec.last, 'wrong');
+});
+
+/* 6. 示例卡组完整性 */
+ok('sample deck integrity', () => {
+  const deck = DeckCore.normalizeDeck(JSON.parse(
+    fs.readFileSync(path.join(__dirname, '../decks/sample-hv.json'), 'utf8')));
+  assert.strictEqual(deck.id, 'hv-electrician');
+  assert.strictEqual(deck.cards.length, 1425);
+  const judge = deck.cards.filter(c => c.type === 'judge');
+  const choice = deck.cards.filter(c => c.type === 'choice');
+  assert.strictEqual(judge.length, 838);
+  assert.strictEqual(choice.length, 587);
+  judge.forEach(c => assert.ok(c.answer === '正确' || c.answer === '错误', c.id));
+  choice.forEach(c => assert.ok(c.options.some(o => o.label === c.answer), c.id));
+  const q809 = deck.cards.filter(c => c.id === 'q809')[0];
+  assert.ok(q809); assert.strictEqual(q809.answer, '错误');
+});
+
+/* 7. 旧题库转换与进度键对齐 */
+ok('legacy conversion aligns progress keys', () => {
+  const deck = DeckCore.legacyToDeck([
+    { n: 809, type: '判断题', stem: '题干', options: [], answerText: '错误', explain: '', images: ['img/image16.jpg'] }
+  ]);
+  assert.strictEqual(deck.cards[0].id, 'q809');
+  assert.strictEqual(DeckCore.migrateRecKey('809'), DeckCore.recKey(deck.id, deck.cards[0].id));
+});
+
+console.log('\nAll ' + passed + ' tests passed.');

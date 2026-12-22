@@ -1,0 +1,19 @@
+{
+ "name": "闪卡 · 文档定制练习",
+ "short_name": "闪卡",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait-primary",
+ "background_color": "#e9eff6",
+ "theme_color": "#0d2137",
+ "lang": "zh-CN",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}
