@@ -152,22 +152,242 @@
    *  填空题：题干含 ____ 或（  ）+「答案：xxx」→ 转 qa 卡
    *  问答题：「问：…」/「Q：…」+「答：…」/「A：…」
    *  解析：题目后跟「解析：…」/「【解析】…」/「答案解析：…」行，可多行（空行结束），挂到卡片 explain
+   *  试卷格式：前面是完整试卷，末尾统一给答案（「参考答案」标题，或直接 1.A 2.C / 1-5 ABCDA /
+   *           题号 1 2 3 + 答案 A B C），按题号把答案和解析补回对应题目
+   *  简答题 / 论述题 / 计算题等主观题所在章节会跳过，不生成卡片
    */
   var OPT_RE = /^\s*[（(]?([A-H])[）).、．:：]\s*(.+)$/;
-  var ANS_RE = /^\s*(?:参考)?答案\s*[:：]?\s*(.+)$/;
+  var ANS_RE = /^\s*(?:参考)?答案\s*(?:[:：]\s*|\s+)(.+)$/;
   var EXPLAIN_RE = /^\s*(?:【\s*解析\s*】\s*[:：]?|(?:答案|试题)?解析\s*[:：])\s*(.*)$/;
   var NUM_RE = /^\s*(?:第?\s*\d+\s*[题.、．)）]|\(\d+\)|（\d+）)\s*/;
+  var NUM_GET_RE = /^\s*(?:第?\s*(\d+)\s*[题.、．)）]|\((\d+)\)|（(\d+)）)\s*/;
+  var KEY_HEAD_RE = /^\s*(?:#+\s*)?(?:参考答案|答案(?:与解析|及解析|和解析|部分)?|参考答案(?:与解析|及解析|部分)?)\s*[:：]?\s*$/;
+  var SECTION_RE = /^\s*(?:#+\s*)?(?:[一二三四五六七八九十]+\s*[、.．]\s*)?(判断题|单选题|选择题|填空题|问答题|简答题|论述题|计算题|案例分析题?|主观题|名词解释|综合题|应用题|证明题|多项选择题|多选题)/;
+  var SKIP_SECTION_RE = /(简答题|论述题|计算题|案例分析题?|主观题|名词解释|综合题|应用题|证明题|多项选择题|多选题)/;
 
   function cleanStem(s) { return String(s || '').replace(NUM_RE, '').trim(); }
+  function numOf(line) {
+    var m = String(line || '').match(NUM_GET_RE);
+    return m ? parseInt(m[1] || m[2] || m[3], 10) : null;
+  }
+
+  function normalizeKeyAnswer(s) {
+    var v = String(s || '').trim().replace(/[。.，,；;]+$/, '');
+    if (/^[A-Ha-h]$/.test(v)) return v.toUpperCase();
+    if (v === '√' || v === '对' || v === '正确' || v === 'T' || v === 't' || v === '是') return '正确';
+    if (v === '×' || v === '错' || v === '错误' || v === 'F' || v === 'f' || v === '否') return '错误';
+    return v;
+  }
+
+  /* 一行答案拆成多条：1.A 2.C / 1. A 2. C / 1-5 ABCDA / 1、A 2、C */
+  function parseKeyTokens(head) {
+    var tokens = String(head || '').split(/[\s,，;；、]+/).filter(Boolean);
+    if (!tokens.length) return null;
+    var entries = [];
+    var pendingRange = null;
+    var pendingNum = null;
+    var used = 0;
+
+    function finishRange() {
+      if (!pendingRange) return true;
+      var need = pendingRange.to - pendingRange.from + 1;
+      if (pendingRange.letters.length !== need) return false;
+      for (var k = 0; k < pendingRange.letters.length; k++) {
+        entries.push({ num: pendingRange.from + k, answer: normalizeKeyAnswer(pendingRange.letters[k]) });
+      }
+      pendingRange = null;
+      return true;
+    }
+
+    for (var i = 0; i < tokens.length; i++) {
+      var t = tokens[i];
+      if (pendingRange) {
+        if (/^[A-Ha-h√×对错正确错误TF]+$/.test(t)) {
+          pendingRange.letters += t;
+          used++;
+          if (pendingRange.letters.length > pendingRange.to - pendingRange.from + 1) return null;
+          if (pendingRange.letters.length === pendingRange.to - pendingRange.from + 1) finishRange();
+          continue;
+        }
+        return null;
+      }
+      if (pendingNum != null) {
+        entries.push({ num: pendingNum, answer: normalizeKeyAnswer(t) });
+        pendingNum = null;
+        used++;
+        continue;
+      }
+      var rl = t.match(/^(?:第\s*)?[（(]?(\d+)\s*[-~—–至到]\s*(\d+)\s*(?:题)?\s*[）)]?\s*[:：.、]?\s*([A-Ha-h√×对错正确错误TF]+)$/);
+      if (rl) {
+        var f2 = parseInt(rl[1], 10), t2 = parseInt(rl[2], 10), ls = rl[3];
+        if (t2 < f2 || t2 - f2 > 200 || t2 - f2 + 1 !== ls.length) return null;
+        for (var z2 = 0; z2 < ls.length; z2++) {
+          entries.push({ num: f2 + z2, answer: normalizeKeyAnswer(ls[z2]) });
+        }
+        used++;
+        continue;
+      }
+      var rm = t.match(/^(?:第\s*)?[（(]?(\d+)\s*[-~—–至到]\s*(\d+)\s*(?:题)?\s*[）)]?\s*[:：.、]?$/);
+      if (rm) {
+        var from = parseInt(rm[1], 10), to = parseInt(rm[2], 10);
+        if (to < from || to - from > 200) return null;
+        pendingRange = { from: from, to: to, letters: '' };
+        used++;
+        continue;
+      }
+      var em = t.match(/^(?:第\s*)?[（(]?(\d+)\s*(?:题)?\s*[）)]?\s*[.、．:：)）]?\s*([A-Ha-h](?![A-Za-z])|√|×|对|错|正确|错误|T|F)[.。]?$/);
+      if (em) {
+        entries.push({ num: parseInt(em[1], 10), answer: normalizeKeyAnswer(em[2]) });
+        used++;
+        continue;
+      }
+      var nm = t.match(/^(?:第\s*)?[（(]?(\d+)\s*(?:题)?\s*[）)]?\s*[.、．:：)）]$/);
+      if (nm) {
+        pendingNum = parseInt(nm[1], 10);
+        used++;
+        continue;
+      }
+      var tm = t.match(/^(?:第\s*)?[（(]?(\d+)\s*(?:题)?\s*[）)]?\s*[.、．:：)）]\s*(.+)$/);
+      if (tm) {
+        entries.push({ num: parseInt(tm[1], 10), answer: normalizeKeyAnswer(tm[2]) });
+        used++;
+        continue;
+      }
+      return null;
+    }
+    if (pendingRange && !finishRange()) return null;
+    if (pendingNum != null) return null;
+    return used ? entries : null;
+  }
+
+  function parseKeySingle(head) {
+    var m = String(head || '').match(/^\s*(?:第\s*)?[（(]?(\d+)\s*(?:题)?\s*[）)]?\s*[.、．:：)）]?\s*(.+)$/);
+    if (!m) return null;
+    var rest = m[2].trim();
+    if (!rest) return null;
+    return { num: parseInt(m[1], 10), answer: normalizeKeyAnswer(rest) };
+  }
+
+  /* 解析末尾答案区：返回 { 题号: {answer, explain} } */
+  function parseAnswerKey(text) {
+    var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+    var map = {};
+    var lastNum = null;
+    var lastHadExplain = false;
+    var lastNums = null;
+
+    function put(num, ans, explain) {
+      if (!map[num]) map[num] = { answer: '', explain: '' };
+      if (ans) map[num].answer = ans;
+      if (explain) map[num].explain = (map[num].explain ? map[num].explain + '\n' : '') + explain;
+    }
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) { lastHadExplain = false; continue; }
+      if (KEY_HEAD_RE.test(line)) continue;
+      if (/^(?:[一二三四五六七八九十]+\s*[、.．]|#)/.test(line)) continue;
+
+      // 题号行：题号 1 2 3 4 5
+      var tn = line.match(/^\s*题号\s*[:：]?\s*([\d\s,，、]+)$/);
+      if (tn) {
+        lastNums = tn[1].split(/[\s,，、]+/).filter(Boolean).map(function (x) { return parseInt(x, 10); });
+        continue;
+      }
+      // 答案行：答案 A B C D A（与上一行题号一一对应）
+      var an = line.match(/^\s*(?:参考)?答案\s*[:：]?\s*([A-Ha-h√×对错正确错误TF\s,，、]+)$/);
+      if (an && lastNums && lastNums.length) {
+        var vals = an[1].split(/[\s,，、]+/).filter(Boolean);
+        if (vals.length === lastNums.length) {
+          for (var z = 0; z < vals.length; z++) put(lastNums[z], normalizeKeyAnswer(vals[z]), '');
+          lastNum = lastNums[lastNums.length - 1];
+          lastHadExplain = false;
+          lastNums = null;
+          continue;
+        }
+      }
+
+      var expIdx = line.search(/(?:【\s*解析\s*】|(?:答案|试题)?解析\s*[:：])/);
+      var head = expIdx >= 0 ? line.slice(0, expIdx).trim() : line;
+      var tail = expIdx >= 0 ? line.slice(expIdx).replace(/^\s*(?:【\s*解析\s*】\s*[:：]?|(?:答案|试题)?解析\s*[:：])\s*/, '').trim() : '';
+
+      if (!head) {
+        if (tail && lastNum != null) { put(lastNum, '', tail); lastHadExplain = true; }
+        continue;
+      }
+
+      var entries = parseKeyTokens(head);
+      if (entries && entries.length) {
+        entries.forEach(function (e) { put(e.num, e.answer, ''); });
+        lastNum = entries[entries.length - 1].num;
+        if (tail) { put(lastNum, '', tail); lastHadExplain = true; }
+        else lastHadExplain = false;
+        continue;
+      }
+
+      var single = parseKeySingle(head);
+      if (single) {
+        put(single.num, single.answer, '');
+        lastNum = single.num;
+        if (tail) { put(lastNum, '', tail); lastHadExplain = true; }
+        else lastHadExplain = false;
+        continue;
+      }
+
+      if (lastNum != null && lastHadExplain) put(lastNum, '', line);
+    }
+    return map;
+  }
+
+  /* 找末尾答案区的起始行：独立标题行，或没有标题时第一行答案 */
+  function findAnswerKeyStart(lines) {
+    var seenQuestion = false;
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      if (NUM_RE.test(line) || /^\s*(?:问|Q)\s*[:：]/i.test(line)) seenQuestion = true;
+      if (KEY_HEAD_RE.test(line) && seenQuestion) return i;
+    }
+    for (var j = 0; j < lines.length; j++) {
+      var l = lines[j].trim();
+      if (!l) continue;
+      if (/^\s*题号\s*[:：]?\s*\d/.test(l)) return j;
+      if (/^\s*(?:参考)?答案\s*[:：]?\s*(?:[A-Ha-h√×对错正确错误TF]\s+){1,}[A-Ha-h√×对错正确错误TF]\s*$/.test(l)) return j;
+      if (/^(?:第\s*)?[（(]?\d+\s*[-~—–至到]\s*\d+\s*(?:题)?\s*[）)]?\s*[:：.、]?\s*[A-Ha-h√×对错正确错误TF\s,，、;；]+$/.test(l)) return j;
+      var entries = parseKeyTokens(l);
+      if (entries && entries.length >= 2) return j;
+    }
+    var singleRe = /^(?:第\s*)?[（(]?\d+\s*(?:题)?\s*[）)]?\s*[.、．:：)）]\s*(?:[A-Ha-h]|√|×|对|错|正确|错误|T|F)\s*$/;
+    for (var k = 0; k < lines.length; k++) {
+      if (!singleRe.test(lines[k].trim())) continue;
+      var cnt = 0;
+      for (var q = k; q < lines.length; q++) {
+        var s = lines[q].trim();
+        if (!s) continue;
+        if (singleRe.test(s)) cnt++;
+        else break;
+      }
+      if (cnt >= 2) return k;
+    }
+    return -1;
+  }
 
   function parseQuestions(text) {
-    var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+    var rawLines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+    var keyStart = findAnswerKeyStart(rawLines);
+    var keyMap = null;
+    var lines = rawLines;
+    if (keyStart >= 0) {
+      keyMap = parseAnswerKey(rawLines.slice(keyStart).join('\n'));
+      lines = rawLines.slice(0, keyStart);
+    }
     var cards = [];
-    var cur = null; // {stemLines:[], answer:'', explainLines:[], tail:false, explainClosed:false}
+    var cur = null; // {num, stemLines:[], answer:'', explainLines:[], tail:false, explainClosed:false}
     var curOptions = null;
+    var skipSection = false;
 
     function newCur(line) {
-      return { stemLines: [line], answer: '', explainLines: [], tail: false, explainClosed: false };
+      return { num: numOf(line), stemLines: [line], answer: '', explainLines: [], tail: false, explainClosed: false };
     }
 
     function flush() {
@@ -176,6 +396,7 @@
       var ans = (cur.answer || '').trim();
       var explain = (cur.explainLines || []).join('\n').trim();
       var opts = curOptions;
+      var num = cur.num;
       cur = null;
       curOptions = null;
       if (!stem) return;
@@ -185,8 +406,14 @@
         ans = (m[1] === '√' || m[1] === '对' || m[1] === '正确') ? '正确' : '错误';
         stem = stem.slice(0, m.index).trim();
       }
+      // 末尾答案区：按题号补答案和解析
+      if (!ans && keyMap && num != null && keyMap[num]) {
+        ans = keyMap[num].answer || '';
+        if (!explain && keyMap[num].explain) explain = keyMap[num].explain;
+      }
+      var ansKey = ans.replace(/[。.，,；;]+$/, '');
       if (opts && opts.length >= 2) {
-        var letter = (ans.match(/[A-H]/) || [''])[0].toUpperCase();
+        var letter = (ansKey.match(/[A-H]/) || [''])[0].toUpperCase();
         if (letter && opts.some(function (o) { return o.label === letter; })) {
           cards.push({ id: uid('c'), type: 'choice', stem: stem, options: opts, answer: letter, explain: explain, images: [] });
           return;
@@ -194,8 +421,8 @@
         // 有选项但没识别到答案：不生成，避免错题污染
         return;
       }
-      if (ans === '正确' || ans === '错误' || ans === '对' || ans === '错' || ans === '√' || ans === '×') {
-        cards.push({ id: uid('c'), type: 'judge', stem: stem, answer: (ans === '对' || ans === '√') ? '正确' : (ans === '错' || ans === '×') ? '错误' : ans, explain: explain, images: [] });
+      if (ansKey === '正确' || ansKey === '错误' || ansKey === '对' || ansKey === '错' || ansKey === '√' || ansKey === '×') {
+        cards.push({ id: uid('c'), type: 'judge', stem: stem, answer: (ansKey === '对' || ansKey === '√') ? '正确' : (ansKey === '错' || ansKey === '×') ? '错误' : ansKey, explain: explain, images: [] });
         return;
       }
       if (ans) {
@@ -210,6 +437,15 @@
         if (cur && cur.explainLines.length) cur.explainClosed = true;
         continue;
       }
+      // 章节标题：判断是否跳过主观题章节
+      var secM = line.match(SECTION_RE);
+      if (secM) {
+        skipSection = SKIP_SECTION_RE.test(secM[1]);
+        flush();
+        continue;
+      }
+      if (skipSection) continue;
+
       var optM = line.match(OPT_RE);
       var ansM = line.match(ANS_RE);
       var expM = line.match(EXPLAIN_RE);

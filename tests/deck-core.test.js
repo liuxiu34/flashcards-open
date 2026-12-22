@@ -177,4 +177,116 @@ ok('parseQuestions keeps explanations', () => {
   assert.strictEqual(cards[4].explain, '按压频率为每分钟 100～120 次。');
 });
 
+/* 10. 试卷格式：末尾统一答案（带「参考答案」标题） */
+ok('exam paper with answer key heading', () => {
+  const text = [
+    '一、判断题',
+    '1. 发现有人触电时，应先切断电源再施救。（ ）',
+    '2. 灭火器可以放在高温暴晒的地方。（ ）',
+    '二、单选题',
+    '3. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭',
+    'B. 切断电源',
+    'C. 打开门窗通风',
+    '4. 安全出口标志的颜色通常是？',
+    'A. 红色',
+    'B. 黄色',
+    'C. 绿色',
+    '三、填空题',
+    '5. 我国的火警电话是____。',
+    '参考答案',
+    '1.√ 2.× 3.B 4.C 5. 119'
+  ].join('\n');
+  const cards = DeckCore.parseQuestions(text);
+  assert.strictEqual(cards.length, 5, JSON.stringify(cards, null, 1));
+  assert.deepStrictEqual(cards.map(c => c.type), ['judge', 'judge', 'choice', 'choice', 'qa']);
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', '错误', 'B', 'C', '119']);
+});
+
+/* 11. 试卷格式：没有标题的末尾答案、区间写法、带解析 */
+ok('exam paper answer key without heading, range and explanations', () => {
+  const text = [
+    '1. 发现有人触电时，应先切断电源再施救。（ ）',
+    '2. 灭火器可以放在高温暴晒的地方。（ ）',
+    '3. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭',
+    'B. 切断电源',
+    'C. 打开门窗通风',
+    '4. 安全出口标志的颜色通常是？',
+    'A. 红色',
+    'B. 黄色',
+    'C. 绿色',
+    '1-4 √×BC'
+  ].join('\n');
+  const cards = DeckCore.parseQuestions(text);
+  assert.strictEqual(cards.length, 4, JSON.stringify(cards, null, 1));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', '错误', 'B', 'C']);
+
+  const text2 = [
+    '1. 发现有人触电时，应先切断电源再施救。（ ）',
+    '2. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭',
+    'B. 切断电源',
+    '参考答案及解析',
+    '1.√ 解析：正确表述：发现有人触电时，应先切断电源再施救。',
+    '2.B 解析：首先应切断电源。'
+  ].join('\n');
+  const cards2 = DeckCore.parseQuestions(text2);
+  assert.strictEqual(cards2.length, 2, JSON.stringify(cards2, null, 1));
+  assert.strictEqual(cards2[0].answer, '正确');
+  assert.strictEqual(cards2[0].explain, '正确表述：发现有人触电时，应先切断电源再施救。');
+  assert.strictEqual(cards2[1].answer, 'B');
+  assert.strictEqual(cards2[1].explain, '首先应切断电源。');
+});
+
+/* 12. 试卷格式：题号 / 答案 对照表 */
+ok('exam paper answer table', () => {
+  const text = [
+    '1. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭',
+    'B. 切断电源',
+    '2. 安全出口标志的颜色通常是？',
+    'A. 红色',
+    'B. 黄色',
+    'C. 绿色',
+    '题号 1 2',
+    '答案 B C'
+  ].join('\n');
+  const cards = DeckCore.parseQuestions(text);
+  assert.strictEqual(cards.length, 2, JSON.stringify(cards, null, 1));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['B', 'C']);
+});
+
+/* 13. 主观题 / 计算题章节跳过 */
+ok('subjective and calculation sections are skipped', () => {
+  const text = [
+    '一、判断题',
+    '1. 安全帽的主要作用是防止头部受到伤害。（√）',
+    '二、简答题',
+    '2. 简述发现电气火灾时的处置步骤。',
+    '答案：先切断电源，再用灭火器灭火。',
+    '三、计算题',
+    '3. 计算 220V 电路中的电流。',
+    '答案：I = U / R = 22A',
+    '四、单选题',
+    '4. 安全出口标志的颜色通常是？',
+    'A. 红色',
+    'B. 绿色',
+    '答案：B'
+  ].join('\n');
+  const cards = DeckCore.parseQuestions(text);
+  assert.strictEqual(cards.length, 2, JSON.stringify(cards, null, 1));
+  assert.deepStrictEqual(cards.map(c => c.type), ['judge', 'choice']);
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', 'B']);
+});
+
+/* 14. 示例试卷文档 */
+ok('sample exam document parses with answer key', () => {
+  const text = fs.readFileSync(path.join(__dirname, '../decks/sample-exam.md'), 'utf8');
+  const cards = DeckCore.parseQuestions(text);
+  assert.strictEqual(cards.length, 6, JSON.stringify(cards, null, 1));
+  assert.deepStrictEqual(cards.map(c => c.type), ['judge', 'judge', 'judge', 'choice', 'choice', 'qa']);
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', '错误', '正确', 'B', 'C', '119']);
+});
+
 console.log('\nAll ' + passed + ' tests passed.');
