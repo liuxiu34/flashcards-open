@@ -1,0 +1,70 @@
+# flashcards-open
+
+把自己的文档变成闪卡来刷：导入 TXT / Markdown / DOCX / PDF，规则识别已有题目或手工圈选变卡，
+用基础练习、错题集、考试模拟三种模式复习。纯前端、零后端，文档只在浏览器本地解析，不上传服务器。
+
+在线示例：高压电工作业题库（1425 题）作为示例卡组随站加载。
+
+## 功能
+
+- **多卡组**：卡组列表、切换、导入/导出 JSON，进度按卡组隔离
+- **文档生成闪卡**：本地解析 TXT/MD/DOCX/PDF（pdf.js、mammoth 本地 vendoring）；
+  规则识别判断/选择/填空/问答格式；手工圈选原文挖空或问答变卡；生成后进编辑页确认再保存
+- **三种卡型**：判断题、单选题、问答卡（翻面自评掌握/没掌握）
+- **基础练习**：本轮 / 未遇见 / 全部 / 未作答 / 待复习 / 已掌握 / 收藏 / 按题型筛选，每轮题数可选
+- **考试模拟**：70 判断 + 30 单选（卡组不足时按现有题量组卷），每题 1 分，90 分钟，
+  选答自动跳下一题；未交卷草稿存本机，刷新恢复同一张卷
+- **错题集与收藏**、错题热力图
+- **密码锁 + 端到端加密云同步**：进度用你的密码加密后同步到自选通道
+  （GitHub Gist / 私有仓库 / Upstash / JSONBin / ntfy / 自备接口），配对链接换设备恢复
+
+## 卡组格式
+
+```json
+{
+  "id": "deck-uuid",
+  "title": "卡组名",
+  "source": "来源文档名",
+  "createdAt": 0,
+  "updatedAt": 0,
+  "cards": [
+    {"id":"c1","type":"judge","stem":"题干","answer":"正确","explain":"解析","images":[]},
+    {"id":"c2","type":"choice","stem":"题干","options":[{"label":"A","text":"…"}],"answer":"A","explain":"…"},
+    {"id":"c3","type":"qa","stem":"问题","answer":"参考答案","explain":"…"}
+  ]
+}
+```
+
+导出卡组 JSON 即可分享，别人导入就能刷。
+
+## 本地运行
+
+纯静态站，任意静态服务器即可（示例卡组用 fetch 加载，不要用 file:// 直接打开）：
+
+```bash
+python3 -m http.server 8000
+# 打开 http://localhost:8000
+```
+
+部署到 Cloudflare Pages / GitHub Pages 等静态托管同理，推送自动部署。
+
+## 目录
+
+- `index.html` — 应用本体（UI + 练习/考试/同步逻辑）
+- `js/deck-core.js` — 纯逻辑核心：卡组格式、规则生成、挖空、进度键（浏览器与 Node 共用）
+- `decks/sample-hv.json` — 示例卡组（高压电工作业 1425 题）
+- `vendor/` — pdf.js、mammoth 本地副本及许可证说明
+- `tests/` — 逻辑自测与冒烟测试
+- `tools/build-sample-deck.js` — 旧题库 data.js 转示例卡组
+
+## 测试
+
+```bash
+node tests/deck-core.test.js   # 逻辑自测
+npm i -D jsdom && node tests/smoke.js   # 首屏/流程冒烟（可选）
+```
+
+## 许可证
+
+MIT，见 [LICENSE](LICENSE)。第三方库许可证见 [vendor/LICENSES.md](vendor/LICENSES.md)。
+示例卡组题库内容的权利归原权利人，公开分发前请自行确认。
