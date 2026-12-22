@@ -176,7 +176,8 @@
         return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
       })
       .replace(/\u3000/g, ' ')
-      .replace(/(\*\*|__)(.+?)\1/g, '$2')
+      .replace(/\*\*(.+?)\*\*/g, '$1')
+      .replace(/(^|[^_])__([^\s_，。、；：？！,.!?;:][^_，。、；：？！,.!?;:]{0,38})__(?!_)/g, '$1$2')
       .replace(/`/g, '')
       .replace(/^\s{0,3}#{1,6}\s+/gm, '')
       .replace(/^\s{0,3}>\s?/gm, '')
@@ -197,6 +198,18 @@
   }
 
   function cleanStem(s) { return String(s || '').replace(NUM_RE, '').trim(); }
+  function blankCount(s) {
+    var m = String(s || '').match(/_{2,}|＿{2,}|[（(]\s*[)）]/g);
+    return m ? m.length : 0;
+  }
+  /* 填空题有多个空时，答案按空的顺序用「；」分隔，避免连在一起像一个答案 */
+  function normalizeFillAnswer(stem, ans) {
+    var v = String(ans || '').trim();
+    if (blankCount(stem) < 2) return v;
+    var parts = v.split(/[\s、，,;；/|]+/).filter(Boolean);
+    if (parts.length >= 2) return parts.join('；');
+    return v;
+  }
   function numOf(line) {
     var m = String(line || '').match(NUM_GET_RE);
     return m ? parseInt(m[1] || m[2] || m[3], 10) : null;
@@ -651,7 +664,7 @@
       }
       if (ans) {
         // 填空 / 问答 → qa 卡
-        cards.push({ id: uid('c'), type: 'qa', stem: stem, answer: ans, explain: explain, images: [] });
+        cards.push({ id: uid('c'), type: 'qa', stem: stem, answer: normalizeFillAnswer(stem, ans), explain: explain, images: [] });
       }
     }
 

@@ -123,14 +123,16 @@ ok('legacy conversion aligns progress keys', () => {
 ok('sample document parses into expected cards', () => {
   const text = fs.readFileSync(path.join(__dirname, '../decks/sample-doc.md'), 'utf8');
   const cards = DeckCore.parseQuestions(text);
-  assert.strictEqual(cards.length, 11);
+  assert.strictEqual(cards.length, 12);
   const byType = t => cards.filter(c => c.type === t);
   assert.strictEqual(byType('judge').length, 4);
   assert.strictEqual(byType('choice').length, 3);
-  assert.strictEqual(byType('qa').length, 4);
+  assert.strictEqual(byType('qa').length, 5);
   assert.deepStrictEqual(byType('judge').map(c => c.answer), ['正确', '错误', '正确', '错误']);
   assert.deepStrictEqual(byType('choice').map(c => c.answer), ['B', 'C', 'C']);
   assert.strictEqual(byType('qa')[0].answer, '119');
+  assert.strictEqual(byType('qa')[2].answer, '119；120');
+  assert.strictEqual((byType('qa')[2].stem.match(/____/g) || []).length, 2);
   assert.ok(byType('qa')[0].stem.indexOf('____') >= 0);
   cards.forEach(c => assert.ok(c.explain && c.explain.length > 0, c.id));
   assert.ok(cards[4].explain.indexOf('切断电源') >= 0);
@@ -286,7 +288,7 @@ ok('sample exam document parses with answer key', () => {
   const cards = DeckCore.parseQuestions(text);
   assert.strictEqual(cards.length, 6, JSON.stringify(cards, null, 1));
   assert.deepStrictEqual(cards.map(c => c.type), ['judge', 'judge', 'judge', 'choice', 'choice', 'qa']);
-  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', '错误', '正确', 'B', 'C', '119']);
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', '错误', '正确', 'B', 'C', '119；120']);
 });
 
 /* 15. 选项写在同一行（含无空格、题干与选项同行） */
@@ -539,6 +541,36 @@ ok('section-restarting answer keys and inline answers', () => {
     'A.红色B.黄色C.绿色D.蓝色答案：C'
   ].join('\n'));
   assert.deepStrictEqual(cards.map(c => c.answer), ['B', 'C']);
+});
+
+/* 19. 填空题多个空的答案用「；」分隔 */
+ok('multi-blank fill answers are separated', () => {
+  let cards = DeckCore.parseQuestions([
+    '1. 我国的火警电话是____，急救电话是____。',
+    '答案：119 120',
+    '',
+    '2. 装设接地线应先____，再____。',
+    '答案：切断电源、验电',
+    '',
+    '3. 我国的火警电话是____，急救电话是____。',
+    '答案：119；120',
+    '',
+    '4. 干粉灭火器使用前应先____，使干粉松动。',
+    '答案：上下摇晃',
+    '',
+    '5. 心肺复苏时胸外按压的频率是____。',
+    '答案：每分钟 100～120 次'
+  ].join('\n'));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['119；120', '切断电源；验电', '119；120', '上下摇晃', '每分钟 100～120 次']);
+
+  cards = DeckCore.parseQuestions([
+    '1. 我国的火警电话是____，急救电话是____。',
+    '',
+    '参考答案',
+    '1. 119；120'
+  ].join('\n'));
+  assert.strictEqual(cards.length, 1);
+  assert.strictEqual(cards[0].answer, '119；120');
 });
 
 console.log('\nAll ' + passed + ' tests passed.');
