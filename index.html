@@ -886,11 +886,11 @@ img{max-width:100%}
     </div>
   </div>
   <nav class="mainnav" id="mainnav">
+    <button class="mnav" data-view="decks"><span class="ico">🗂️</span>卡组</button>
     <button class="mnav" data-view="home"><span class="ico">📊</span>总览</button>
     <button class="mnav" data-view="practice"><span class="ico">📚</span>基础练习</button>
     <button class="mnav" data-view="exam"><span class="ico">🎯</span>考试模拟</button>
     <button class="mnav" data-view="wrongbook"><span class="ico">🔖</span>错题集 <span class="pill" id="navWb">0</span></button>
-    <button class="mnav" data-view="decks"><span class="ico">🗂️</span>卡组</button>
   </nav>
 </header>
 
@@ -1176,9 +1176,9 @@ img{max-width:100%}
 
 <div class="toast" id="toast"></div>
 
-<script src="js/deck-core.js?v=20261222-10"></script>
+<script src="js/deck-core.js?v=20261222-11"></script>
 <script>
-const APP_VERSION = '2026-12-22.10';
+const APP_VERSION = '2026-12-22.11';
 let QS = [];               // 当前卡组转换出的题目列表
 let SAMPLE_DECK = null;    // 示例卡组（decks/sample-hv.json 加载）
 const $ = s => document.querySelector(s);
@@ -1267,7 +1267,7 @@ async function ensureDecks(){
 
 /* ---------------- 状态 ---------------- */
 const state = {
-  view:'home',
+  view:'decks',
   pool:[], idx:0, flipped:false, answers:{},
   filter:'round', roundSize:20,
   wbTab:'wrong', wbPool:[],
@@ -3474,7 +3474,7 @@ async function enterApp(){
     PENDING_CFG = null;
     saveSync();
   }
-  show('home');
+  show('decks');
   updateSyncUI();
   if(PENDING_PAIR){
     const pair = PENDING_PAIR;
