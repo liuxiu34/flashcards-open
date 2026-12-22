@@ -119,4 +119,19 @@ ok('legacy conversion aligns progress keys', () => {
   assert.strictEqual(DeckCore.migrateRecKey('809'), DeckCore.recKey(deck.id, deck.cards[0].id));
 });
 
+/* 8. 示例文档可被规则识别 */
+ok('sample document parses into expected cards', () => {
+  const text = fs.readFileSync(path.join(__dirname, '../decks/sample-doc.md'), 'utf8');
+  const cards = DeckCore.parseQuestions(text);
+  assert.strictEqual(cards.length, 11);
+  const byType = t => cards.filter(c => c.type === t);
+  assert.strictEqual(byType('judge').length, 4);
+  assert.strictEqual(byType('choice').length, 3);
+  assert.strictEqual(byType('qa').length, 4);
+  assert.deepStrictEqual(byType('judge').map(c => c.answer), ['正确', '错误', '正确', '错误']);
+  assert.deepStrictEqual(byType('choice').map(c => c.answer), ['B', 'C', 'C']);
+  assert.strictEqual(byType('qa')[0].answer, '119');
+  assert.ok(byType('qa')[0].stem.indexOf('____') >= 0);
+});
+
 console.log('\nAll ' + passed + ' tests passed.');

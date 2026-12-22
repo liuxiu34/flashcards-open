@@ -785,6 +785,15 @@ img{max-width:100%}
 .deck-main .sub2{font-size:12px;color:var(--ink-faint);margin-top:2px}
 .deck-actions{display:flex;gap:7px;flex-wrap:wrap}
 .doc-text{min-height:180px;max-height:46vh;font-family:var(--font-body);font-size:14px;line-height:1.75;color:var(--ink)}
+.doc-guide{border:1px dashed var(--rule);border-radius:12px;background:#fff;padding:12px 14px;margin-bottom:12px}
+.doc-guide-head{font-size:12.5px;line-height:1.75;color:var(--ink-soft);margin-bottom:10px}
+.doc-guide-head b{display:block;font-size:13.5px;color:var(--ink);margin-bottom:2px}
+.doc-preview{
+  margin:10px 0 0;padding:12px 14px;max-height:300px;overflow:auto;
+  background:var(--paper-2);border:1px solid var(--rule);border-radius:10px;
+  font-family:var(--font-mono);font-size:12px;line-height:1.75;color:var(--ink-soft);
+  white-space:pre-wrap;word-break:break-word;
+}
 .edit-row{border:1px solid var(--rule);border-radius:12px;background:#fff;padding:12px 14px;margin-bottom:9px}
 .edit-row .er-head{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
 .edit-row textarea,.edit-row input[type=text]{width:100%;border:1px solid var(--rule);border-radius:9px;padding:9px 11px;font-family:var(--font-body);font-size:14px;line-height:1.6;color:var(--ink);background:var(--paper-2)}
@@ -1061,6 +1070,20 @@ img{max-width:100%}
           <button class="btn btn-next" id="btnPickDoc">📄 选择文档（TXT / Markdown / DOCX / PDF）</button>
           <input type="file" id="docFileInput" accept=".txt,.md,.markdown,.docx,.pdf,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none">
           <span class="sync-status" id="docStatus">尚未选择文档</span>
+        </div>
+        <div class="doc-guide">
+          <div class="doc-guide-head">
+            <b>先看看示例文档，对照自己的题库合不合适</b>
+            支持判断题、单选题、填空题、问答题 4 种格式。如果自己的题库文档格式不合适，可以复制下方的 AI 提示词，让 AI 按示例格式改写后再导入。
+          </div>
+          <div class="data-tools" style="margin-bottom:0">
+            <button class="btn btn-flip mini" id="btnPreviewSample">👀 在线预览示例</button>
+            <button class="btn btn-flip mini" id="btnDownloadSample">⬇ 下载示例文档</button>
+            <button class="btn btn-flip mini" id="btnTrySample">▶ 用示例试生成</button>
+            <button class="btn btn-flip mini" id="btnAiPrompt">🤖 复制 AI 改写提示词</button>
+          </div>
+          <pre class="doc-preview" id="docPreview" style="display:none"></pre>
+          <textarea class="code-box" id="aiPromptBox" readonly style="display:none;margin-top:10px;min-height:150px;max-height:260px" placeholder="AI 改写提示词会出现在这里"></textarea>
         </div>
         <textarea class="code-box doc-text" id="docText" placeholder="文档解析出的原文会出现在这里，也可以直接粘贴文本。选中一句话后可用下方按钮手工变卡。"></textarea>
         <div class="data-tools" style="margin-top:10px">
@@ -2093,6 +2116,33 @@ function saveEditorDeck(){
   show('practice');
 }
 
+/* ---- 示例文档与 AI 改写提示词 ---- */
+let SAMPLE_DOC = null;
+async function loadSampleDoc(){
+  if(SAMPLE_DOC) return SAMPLE_DOC;
+  const r = await fetch('decks/sample-doc.md');
+  if(!r.ok) throw new Error('示例文档加载失败');
+  SAMPLE_DOC = await r.text();
+  return SAMPLE_DOC;
+}
+const AI_REWRITE_PROMPT = [
+  '请把下面的题库文档整理成「闪卡」可以识别的纯文本格式，只输出整理后的文本，不要解释，不要用表格或代码块。',
+  '',
+  '格式要求（每道题之间空一行）：',
+  '1. 判断题：题干单独一行，以（√）或（×）结尾；也可以题干下一行写「答案：正确」或「答案：错误」。',
+  '2. 单选题：题干一行（可带题号），每个选项一行，写成「A. 选项内容」「B. 选项内容」……，最后一行写「答案：正确选项字母」。',
+  '3. 填空题：题干一行，把要考的空写成 ____，下一行写「答案：答案内容」。',
+  '4. 问答题：第一行写「问：问题」，第二行写「答：参考答案」。',
+  '',
+  '注意：',
+  '- 保留原题的全部内容和答案，不要改题、不要编造题目；',
+  '- 题干和每个选项都不要跨行，选项统一用「A. 」这种英文句点格式；',
+  '- 原文里的解析可以省略；找不到答案或拿不准的题直接删掉，不要猜。',
+  '',
+  '下面是需要整理的题库文档：',
+  '（在这里粘贴你的题库文档内容）'
+].join('\n');
+
 function bindDecksUI(){
   document.getElementById('btnImportDeck').onclick = function(){ document.getElementById('deckFileInput').click(); };
   document.getElementById('deckFileInput').onchange = function(e){
@@ -2113,6 +2163,51 @@ function bindDecksUI(){
       editorSource = '由文档「'+file.name+'」生成';
       st.textContent = '已解析 '+file.name+'（'+text.length+' 字），可规则识别或圈选变卡';
     }catch(err){ st.textContent = '解析失败：'+(err.message||err); }
+  };
+  const preview = document.getElementById('docPreview');
+  const btnPreview = document.getElementById('btnPreviewSample');
+  btnPreview.onclick = async function(){
+    if(preview.style.display !== 'none'){
+      preview.style.display = 'none';
+      btnPreview.textContent = '👀 在线预览示例';
+      return;
+    }
+    try{
+      preview.textContent = await loadSampleDoc();
+      preview.style.display = '';
+      btnPreview.textContent = '收起示例预览';
+    }catch(err){ toast('示例文档加载失败：'+(err.message||err)); }
+  };
+  document.getElementById('btnDownloadSample').onclick = async function(){
+    try{
+      const text = await loadSampleDoc();
+      const blob = new Blob([text], {type:'text/markdown;charset=utf-8'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '闪卡示例题库文档.md';
+      document.body.appendChild(a); a.click();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      toast('已下载：闪卡示例题库文档.md');
+    }catch(err){ toast('示例文档加载失败：'+(err.message||err)); }
+  };
+  document.getElementById('btnTrySample').onclick = async function(){
+    try{
+      const text = await loadSampleDoc();
+      document.getElementById('docText').value = text;
+      document.getElementById('editorTitle').value = '示例题库文档';
+      editorSource = '由示例文档生成';
+      document.getElementById('docStatus').textContent = '已填入示例文档（'+text.length+' 字），可点「规则识别生成」';
+      const cards = DeckCore.parseQuestions(text);
+      if(!cards.length){ toast('示例文档没有识别出题目'); return; }
+      openEditor(cards, '示例题库文档', null, editorSource);
+      toast('示例文档识别出 '+cards.length+' 张卡，可在编辑区确认后保存');
+    }catch(err){ toast('示例文档加载失败：'+(err.message||err)); }
+  };
+  document.getElementById('btnAiPrompt').onclick = async function(){
+    const box = document.getElementById('aiPromptBox');
+    box.style.display = '';
+    const ok = await copyTextToClipboard(AI_REWRITE_PROMPT, box);
+    toast(ok ? 'AI 改写提示词已复制，发给 AI 并附上你的题库文档即可' : '提示词已显示在下方，请手动复制');
   };
   document.getElementById('btnRuleGen').onclick = function(){
     const text = document.getElementById('docText').value;
