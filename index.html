@@ -1132,9 +1132,9 @@ img{max-width:100%}
 
 <div class="toast" id="toast"></div>
 
-<script src="js/deck-core.js?v=20261222-5"></script>
+<script src="js/deck-core.js?v=20261222-6"></script>
 <script>
-const APP_VERSION = '2026-12-22.5';
+const APP_VERSION = '2026-12-22.6';
 let QS = [];               // 当前卡组转换出的题目列表
 let SAMPLE_DECK = null;    // 示例卡组（decks/sample-hv.json 加载）
 const $ = s => document.querySelector(s);
@@ -2054,6 +2054,7 @@ function docxHtmlToText(html){
         if(!options && optionCount(c) >= 2) { options = c; return; }
         rest.push(c);
       });
+      if(type && /(简答题|论述题|计算题|案例分析题?|主观题|名词解释|综合题|应用题|证明题|多项选择题|多选题|不定项选择题|计算分析题|实务题|操作题)/.test(type)) return;
       let ansIdx = -1;
       rest.forEach(function(c, i){ if(ansIdx < 0 && ansRe.test(c)) ansIdx = i; });
       if(ansIdx < 0){
