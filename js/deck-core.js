@@ -217,17 +217,17 @@
         used++;
         continue;
       }
-      var rl = t.match(/^(?:第\s*)?[（(]?(\d+)\s*[-~—–至到]\s*(\d+)\s*(?:题)?\s*[）)]?\s*[:：.、]?\s*([A-Ha-h√×对错正确错误TF]+)$/);
+      var rl = t.match(/^(?:第\s*)?[（(]?(\d+)\s*[-~—–至到～]\s*(\d+)\s*(?:题)?\s*[）)]?\s*[:：.、]?\s*([A-Ha-h√×对错正确错误TF]+)$/);
       if (rl) {
         var f2 = parseInt(rl[1], 10), t2 = parseInt(rl[2], 10), ls = rl[3];
-        if (t2 < f2 || t2 - f2 > 200 || t2 - f2 + 1 !== ls.length) return null;
-        for (var z2 = 0; z2 < ls.length; z2++) {
-          entries.push({ num: f2 + z2, answer: normalizeKeyAnswer(ls[z2]) });
-        }
+        var need2 = t2 - f2 + 1;
+        if (t2 < f2 || need2 > 200 || ls.length > need2) return null;
+        pendingRange = { from: f2, to: t2, letters: ls };
         used++;
+        if (ls.length === need2) finishRange();
         continue;
       }
-      var rm = t.match(/^(?:第\s*)?[（(]?(\d+)\s*[-~—–至到]\s*(\d+)\s*(?:题)?\s*[）)]?\s*[:：.、]?$/);
+      var rm = t.match(/^(?:第\s*)?[（(]?(\d+)\s*[-~—–至到～]\s*(\d+)\s*(?:题)?\s*[）)]?\s*[:：.、]?$/);
       if (rm) {
         var from = parseInt(rm[1], 10), to = parseInt(rm[2], 10);
         if (to < from || to - from > 200) return null;
@@ -244,6 +244,12 @@
       var nm = t.match(/^(?:第\s*)?[（(]?(\d+)\s*(?:题)?\s*[）)]?\s*[.、．:：)）]$/);
       if (nm) {
         pendingNum = parseInt(nm[1], 10);
+        used++;
+        continue;
+      }
+      var numOnly = t.match(/^(?:第\s*)?[（(]?(\d+)\s*(?:题)?\s*[）)]?$/);
+      if (numOnly) {
+        pendingNum = parseInt(numOnly[1], 10);
         used++;
         continue;
       }
@@ -353,11 +359,11 @@
       if (!l) continue;
       if (/^\s*题号\s*[:：]?\s*\d/.test(l)) return j;
       if (/^\s*(?:参考)?答案\s*[:：]?\s*(?:[A-Ha-h√×对错正确错误TF]\s+){1,}[A-Ha-h√×对错正确错误TF]\s*$/.test(l)) return j;
-      if (/^(?:第\s*)?[（(]?\d+\s*[-~—–至到]\s*\d+\s*(?:题)?\s*[）)]?\s*[:：.、]?\s*[A-Ha-h√×对错正确错误TF\s,，、;；]+$/.test(l)) return j;
+      if (/^(?:第\s*)?[（(]?\d+\s*[-~—–至到～]\s*\d+\s*(?:题)?\s*[）)]?\s*[:：.、]?\s*[A-Ha-h√×对错正确错误TF\s,，、;；]+$/.test(l)) return j;
       var entries = parseKeyTokens(l);
       if (entries && entries.length >= 2) return j;
     }
-    var singleRe = /^(?:第\s*)?[（(]?\d+\s*(?:题)?\s*[）)]?\s*[.、．:：)）]\s*(?:[A-Ha-h]|√|×|对|错|正确|错误|T|F)\s*$/;
+    var singleRe = /^(?:第\s*)?[（(]?\d+\s*(?:题)?\s*[）)]?\s*[.、．:：)）\s]\s*(?:[A-Ha-h]|√|×|对|错|正确|错误|T|F)\s*$/;
     for (var k = 0; k < lines.length; k++) {
       if (!singleRe.test(lines[k].trim())) continue;
       var cnt = 0;
@@ -370,6 +376,67 @@
       if (cnt >= 2) return k;
     }
     return -1;
+  }
+
+  /* 一行多个选项：A. 甲 B. 乙 C. 丙 D. 丁（也支持无空格 A.甲B.乙C.丙D.丁 和 （A）甲（B）乙） */
+  function optionMarks(s, needSpace) {
+    var re = needSpace
+      ? /(?:^|[\s　])[（(]?([A-H])\s*[）).、．:：]\s*/g
+      : /[（(]?([A-H])\s*[）).、．:：]\s*/g;
+    var marks = [];
+    var m;
+    while ((m = re.exec(s))) marks.push({ label: m[1], start: m.index, end: re.lastIndex });
+    return marks;
+  }
+
+  function consecutiveMarks(marks, requireA) {
+    for (var i = 0; i < marks.length; i++) {
+      if (requireA && marks[i].label !== 'A') continue;
+      var ok = marks.length - i >= 2;
+      for (var j = i + 1; ok && j < marks.length; j++) {
+        if (marks[j].label.charCodeAt(0) !== marks[j - 1].label.charCodeAt(0) + 1) ok = false;
+      }
+      if (ok) return i;
+    }
+    return -1;
+  }
+
+  function splitInlineOptions(line) {
+    var s = String(line || '');
+    var marks = optionMarks(s, true);
+    var startIdx = consecutiveMarks(marks, false);
+    if (startIdx < 0) {
+      marks = optionMarks(s, false);
+      startIdx = consecutiveMarks(marks, false);
+    }
+    if (startIdx < 0) return null;
+    var opts = [];
+    for (var k = startIdx; k < marks.length; k++) {
+      var textEnd = k + 1 < marks.length ? marks[k + 1].start : s.length;
+      var text = s.slice(marks[k].end, textEnd).trim();
+      if (text) opts.push({ label: marks[k].label, text: text });
+    }
+    return opts.length >= 2 ? opts : null;
+  }
+
+  function splitStemInlineOptions(line) {
+    var s = String(line || '');
+    var marks = optionMarks(s, true);
+    var startIdx = consecutiveMarks(marks, true);
+    if (startIdx < 0) {
+      marks = optionMarks(s, false);
+      startIdx = consecutiveMarks(marks, true);
+    }
+    if (startIdx < 0) return null;
+    var stem = s.slice(0, marks[startIdx].start).trim();
+    if (!stem) return null;
+    var opts = [];
+    for (var k = startIdx; k < marks.length; k++) {
+      var textEnd = k + 1 < marks.length ? marks[k + 1].start : s.length;
+      var text = s.slice(marks[k].end, textEnd).trim();
+      if (text) opts.push({ label: marks[k].label, text: text });
+    }
+    return opts.length >= 2 ? { stem: stem, options: opts } : null;
   }
 
   function parseQuestions(text) {
@@ -388,6 +455,16 @@
 
     function newCur(line) {
       return { num: numOf(line), stemLines: [line], answer: '', explainLines: [], tail: false, explainClosed: false };
+    }
+
+    function startQuestion(line) {
+      var so = splitStemInlineOptions(line);
+      if (so) {
+        cur = newCur(so.stem);
+        curOptions = so.options;
+      } else {
+        cur = newCur(line);
+      }
     }
 
     function flush() {
@@ -469,7 +546,12 @@
       if (ansM && cur) { cur.answer = ansM[1].trim(); continue; }
       if (optM && cur && !cur.answer) {
         if (!curOptions) curOptions = [];
-        curOptions.push({ label: optM[1].toUpperCase(), text: optM[2].trim() });
+        var inlineOpts = splitInlineOptions(line);
+        if (inlineOpts) {
+          inlineOpts.forEach(function (o) { curOptions.push(o); });
+        } else {
+          curOptions.push({ label: optM[1].toUpperCase(), text: optM[2].trim() });
+        }
         continue;
       }
       // 当前题已收尾（有答案 / 有解析 / 判断题尾标），遇到新内容先收尾
@@ -480,11 +562,11 @@
       }
       // 新题干：带题号，或上一题已收尾
       if (NUM_RE.test(line) || !cur) {
-        flush(); cur = newCur(line); continue;
+        flush(); startQuestion(line); continue;
       }
       // 续行并入题干（选项之后出现的普通行视为新题干）
       if (curOptions && curOptions.length) {
-        flush(); cur = newCur(line);
+        flush(); startQuestion(line);
       } else {
         cur.stemLines.push(line);
       }

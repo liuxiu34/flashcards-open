@@ -289,4 +289,31 @@ ok('sample exam document parses with answer key', () => {
   assert.deepStrictEqual(cards.map(c => c.answer), ['正确', '错误', '正确', 'B', 'C', '119']);
 });
 
+/* 15. 选项写在同一行（含无空格、题干与选项同行） */
+ok('inline options on one line', () => {
+  const text = [
+    '一、判断题',
+    '1. 发现有人触电时，应先切断电源再施救。（ ）',
+    '二、单选题',
+    '2. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭 B. 切断电源 C. 打开门窗通风 D. 继续观察',
+    '3. 安全出口标志的颜色通常是？',
+    'A.红色B.黄色C.绿色D.蓝色',
+    '4. 使用灭火器时，喷射口应对准火焰的？',
+    'A、上部  B、中部',
+    'C、根部  D、任意位置',
+    '5. 题干和选项在同一行的是哪道题？ A. 甲 B. 乙 C. 丙 D. 丁',
+    '参考答案',
+    '1.√ 2.B 3.C 4.C 5.A'
+  ].join('\n');
+  const cards = DeckCore.parseQuestions(text);
+  assert.strictEqual(cards.length, 5, JSON.stringify(cards, null, 1));
+  assert.deepStrictEqual(cards.map(c => c.type), ['judge', 'choice', 'choice', 'choice', 'choice']);
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', 'B', 'C', 'C', 'A']);
+  assert.deepStrictEqual(cards[1].options.map(o => o.text), ['用水直接扑灭', '切断电源', '打开门窗通风', '继续观察']);
+  assert.deepStrictEqual(cards[2].options.map(o => o.text), ['红色', '黄色', '绿色', '蓝色']);
+  assert.deepStrictEqual(cards[3].options.map(o => o.text), ['上部', '中部', '根部', '任意位置']);
+  assert.strictEqual(cards[4].stem, '题干和选项在同一行的是哪道题？');
+});
+
 console.log('\nAll ' + passed + ' tests passed.');

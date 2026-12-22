@@ -1075,7 +1075,7 @@ img{max-width:100%}
         <div class="doc-guide">
           <div class="doc-guide-head">
             <b>先看看示例文档，对照自己的题库合不合适</b>
-            支持判断题、单选题、填空题、问答题 4 种格式，答案和解析都会保留（解析显示在卡片背面）。如果自己的题库文档格式不合适，可以复制下方的 AI 提示词，让 AI 按示例格式改写后再导入。简答题、论述题、计算题等需要大段描述或写公式的题目暂不支持，会跳过。
+            支持判断题、单选题、填空题、问答题 4 种格式，选项可以每行一个也可以写在同一行，答案和解析都会保留（解析显示在卡片背面）。如果自己的题库文档格式不合适，可以复制下方的 AI 提示词，让 AI 按示例格式改写后再导入。简答题、论述题、计算题等需要大段描述或写公式的题目暂不支持，会跳过。
           </div>
           <div class="data-tools" style="margin-bottom:0">
             <button class="btn btn-flip mini" id="btnPreviewSample">👀 在线预览示例</button>
@@ -1092,12 +1092,18 @@ img{max-width:100%}
           <pre class="doc-preview" id="docPreview" style="display:none"></pre>
           <textarea class="code-box" id="aiPromptBox" readonly style="display:none;margin-top:10px;min-height:150px;max-height:260px" placeholder="AI 改写提示词会出现在这里"></textarea>
         </div>
-        <textarea class="code-box doc-text" id="docText" placeholder="文档解析出的原文会出现在这里，也可以直接粘贴文本。选中一句话后可用下方按钮手工变卡。"></textarea>
+        <textarea class="code-box doc-text" id="docText" placeholder="文档解析出的原文会出现在这里，也可以直接粘贴文本。点「一键生成」直接生成卡组，或点「规则识别生成」先确认再保存。"></textarea>
         <div class="data-tools" style="margin-top:10px">
+          <button class="btn btn-next" id="btnOneClick">⚡ 一键生成</button>
           <button class="btn btn-flip" id="btnRuleGen">⚙️ 规则识别生成</button>
-          <button class="btn btn-flip" id="btnCloze">✂️ 选中文字挖空变卡</button>
-          <input type="text" id="manualStem" class="sinput wide" placeholder="问答卡的问题（选中文字作答案）">
-          <button class="btn btn-flip" id="btnQaCard">💬 选中文字问答变卡</button>
+          <button class="btn btn-flip" id="btnAdvanced">🛠 高级：手工圈选变卡</button>
+        </div>
+        <div id="advancedTools" style="display:none">
+          <div class="data-tools" style="margin-top:10px">
+            <button class="btn btn-flip" id="btnCloze">✂️ 选中文字挖空变卡</button>
+            <input type="text" id="manualStem" class="sinput wide" placeholder="问答卡的问题（选中文字作答案）">
+            <button class="btn btn-flip" id="btnQaCard">💬 选中文字问答变卡</button>
+          </div>
         </div>
       </div>
 
@@ -2173,7 +2179,7 @@ function bindDecksUI(){
       document.getElementById('docText').value = text;
       document.getElementById('editorTitle').value = file.name.replace(/\.[^.]+$/,'');
       editorSource = '由文档「'+file.name+'」生成';
-      st.textContent = '已解析 '+file.name+'（'+text.length+' 字），可规则识别或圈选变卡';
+      st.textContent = '已解析 '+file.name+'（'+text.length+' 字），可点「一键生成」或「规则识别生成」';
     }catch(err){ st.textContent = '解析失败：'+(err.message||err); }
   };
   const preview = document.getElementById('docPreview');
@@ -2212,7 +2218,7 @@ function bindDecksUI(){
         document.getElementById('docText').value = text;
         document.getElementById('editorTitle').value = title;
         editorSource = sourceLabel;
-        document.getElementById('docStatus').textContent = '已填入'+title+'（'+text.length+' 字），可点「规则识别生成」';
+        document.getElementById('docStatus').textContent = '已填入'+title+'（'+text.length+' 字），可点「一键生成」或「规则识别生成」';
         const cards = DeckCore.parseQuestions(text);
         if(!cards.length){ toast(title+'没有识别出题目'); return; }
         openEditor(cards, title, null, editorSource);
@@ -2228,14 +2234,40 @@ function bindDecksUI(){
     const ok = await copyTextToClipboard(AI_REWRITE_PROMPT, box);
     toast(ok ? 'AI 改写提示词已复制，发给 AI 并附上你的题库文档即可' : '提示词已显示在下方，请手动复制');
   };
-  document.getElementById('btnRuleGen').onclick = function(){
+  function generateFromDoc(saveDirectly){
     const text = document.getElementById('docText').value;
     if(!text.trim()){ toast('先选择文档或粘贴文本'); return; }
     const cards = DeckCore.parseQuestions(text);
-    if(!cards.length){ toast('没识别到题目格式，可用圈选手工变卡'); return; }
-    const title = document.getElementById('editorTitle').value.trim();
-    openEditor(cards, title, null, editorSource || '规则识别生成');
-    toast('识别生成 '+cards.length+' 张卡，请在编辑区确认后保存');
+    if(!cards.length){ toast('没识别到题目格式：对照示例文档检查格式，或复制 AI 提示词让 AI 改写后再导入'); return; }
+    const title = document.getElementById('editorTitle').value.trim() || '未命名卡组';
+    if(!saveDirectly){
+      openEditor(cards, title, null, editorSource || '规则识别生成');
+      toast('识别生成 '+cards.length+' 张卡，请在编辑区确认后保存');
+      return;
+    }
+    let deck;
+    try{
+      deck = DeckCore.normalizeDeck({
+        id: DeckCore.uid('deck'), title: title, source: editorSource || '规则识别生成',
+        createdAt: Date.now(), updatedAt: Date.now(), cards: cards
+      });
+    }catch(e){ toast('生成失败：'+(e.message||e)); return; }
+    DB.decks.push(deck);
+    document.getElementById('editorPanel').style.display = 'none';
+    editorCards = []; editorDeckId = null;
+    applyDeck(deck);
+    renderDecks();
+    toast('已生成卡组「'+deck.title+'」（'+deck.cards.length+' 张），已切换');
+    show('practice');
+  }
+  document.getElementById('btnRuleGen').onclick = function(){ generateFromDoc(false); };
+  document.getElementById('btnOneClick').onclick = function(){ generateFromDoc(true); };
+  document.getElementById('btnAdvanced').onclick = function(){
+    const box = document.getElementById('advancedTools');
+    const btn = document.getElementById('btnAdvanced');
+    const open = box.style.display === 'none';
+    box.style.display = open ? '' : 'none';
+    btn.textContent = open ? '收起高级功能' : '🛠 高级：手工圈选变卡';
   };
   document.getElementById('btnCloze').onclick = function(){
     const ta = document.getElementById('docText');
