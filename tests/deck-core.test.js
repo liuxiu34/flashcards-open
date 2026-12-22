@@ -132,6 +132,49 @@ ok('sample document parses into expected cards', () => {
   assert.deepStrictEqual(byType('choice').map(c => c.answer), ['B', 'C', 'C']);
   assert.strictEqual(byType('qa')[0].answer, '119');
   assert.ok(byType('qa')[0].stem.indexOf('____') >= 0);
+  cards.forEach(c => assert.ok(c.explain && c.explain.length > 0, c.id));
+  assert.ok(cards[4].explain.indexOf('切断电源') >= 0);
+});
+
+/* 9. 解析识别：单行 / 多行 / 【解析】 / 答案解析 / 问答 */
+ok('parseQuestions keeps explanations', () => {
+  const text = [
+    '1. 发现有人触电时，应先切断电源再施救。（√）',
+    '解析：正确表述：发现有人触电时，应先切断电源再施救。',
+    '',
+    '2. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭',
+    'B. 切断电源',
+    '答案：B',
+    '解析：首先应切断电源。',
+    '所以空缺处的正确答案是 B「切断电源」。',
+    '',
+    '3. 安全帽的主要作用是防止头部受到伤害。',
+    '答案：正确',
+    '【解析】该表述正确。',
+    '',
+    '4. 我国的火警电话是____。',
+    '答案：119',
+    '答案解析：火警电话是 119。',
+    '',
+    '问：心肺复苏时胸外按压的频率是多少？',
+    '答：每分钟 100～120 次。',
+    '解析：按压频率为每分钟 100～120 次。'
+  ].join('\n');
+  const cards = DeckCore.parseQuestions(text);
+  assert.strictEqual(cards.length, 5, JSON.stringify(cards, null, 1));
+  assert.strictEqual(cards[0].type, 'judge');
+  assert.strictEqual(cards[0].explain, '正确表述：发现有人触电时，应先切断电源再施救。');
+  assert.strictEqual(cards[1].type, 'choice');
+  assert.strictEqual(cards[1].answer, 'B');
+  assert.strictEqual(cards[1].explain, '首先应切断电源。\n所以空缺处的正确答案是 B「切断电源」。');
+  assert.strictEqual(cards[2].type, 'judge');
+  assert.strictEqual(cards[2].explain, '该表述正确。');
+  assert.strictEqual(cards[3].type, 'qa');
+  assert.strictEqual(cards[3].answer, '119');
+  assert.strictEqual(cards[3].explain, '火警电话是 119。');
+  assert.strictEqual(cards[4].type, 'qa');
+  assert.strictEqual(cards[4].explain, '按压频率为每分钟 100～120 次。');
 });
 
 console.log('\nAll ' + passed + ' tests passed.');

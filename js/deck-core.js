@@ -151,9 +151,11 @@
    *  判断题：题干以（√）（×）（对）（错）结尾，或题干后跟「答案：正确/错误」
    *  填空题：题干含 ____ 或（  ）+「答案：xxx」→ 转 qa 卡
    *  问答题：「问：…」/「Q：…」+「答：…」/「A：…」
+   *  解析：题目后跟「解析：…」/「【解析】…」/「答案解析：…」行，可多行（空行结束），挂到卡片 explain
    */
   var OPT_RE = /^\s*[（(]?([A-H])[）).、．:：]\s*(.+)$/;
   var ANS_RE = /^\s*(?:参考)?答案\s*[:：]?\s*(.+)$/;
+  var EXPLAIN_RE = /^\s*(?:【\s*解析\s*】\s*[:：]?|(?:答案|试题)?解析\s*[:：])\s*(.*)$/;
   var NUM_RE = /^\s*(?:第?\s*\d+\s*[题.、．)）]|\(\d+\)|（\d+）)\s*/;
 
   function cleanStem(s) { return String(s || '').replace(NUM_RE, '').trim(); }
@@ -161,13 +163,21 @@
   function parseQuestions(text) {
     var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
     var cards = [];
-    var cur = null; // {stemLines:[], options:[], answer:''}
+    var cur = null; // {stemLines:[], answer:'', explainLines:[], tail:false, explainClosed:false}
+    var curOptions = null;
+
+    function newCur(line) {
+      return { stemLines: [line], answer: '', explainLines: [], tail: false, explainClosed: false };
+    }
 
     function flush() {
       if (!cur) return;
       var stem = cleanStem(cur.stemLines.join(' ')).replace(/\s+/g, ' ').trim();
       var ans = (cur.answer || '').trim();
+      var explain = (cur.explainLines || []).join('\n').trim();
+      var opts = curOptions;
       cur = null;
+      curOptions = null;
       if (!stem) return;
       // 判断题：题干尾部标记
       var m = stem.match(/[（(]\s*(√|×|对|错|正确|错误)\s*[）)]\s*[。.]?\s*$/);
@@ -175,57 +185,70 @@
         ans = (m[1] === '√' || m[1] === '对' || m[1] === '正确') ? '正确' : '错误';
         stem = stem.slice(0, m.index).trim();
       }
-      var opts = curOptions;
       if (opts && opts.length >= 2) {
         var letter = (ans.match(/[A-H]/) || [''])[0].toUpperCase();
         if (letter && opts.some(function (o) { return o.label === letter; })) {
-          cards.push({ id: uid('c'), type: 'choice', stem: stem, options: opts, answer: letter, explain: '', images: [] });
+          cards.push({ id: uid('c'), type: 'choice', stem: stem, options: opts, answer: letter, explain: explain, images: [] });
           return;
         }
         // 有选项但没识别到答案：不生成，避免错题污染
         return;
       }
       if (ans === '正确' || ans === '错误' || ans === '对' || ans === '错' || ans === '√' || ans === '×') {
-        cards.push({ id: uid('c'), type: 'judge', stem: stem, answer: (ans === '对' || ans === '√') ? '正确' : (ans === '错' || ans === '×') ? '错误' : ans, explain: '', images: [] });
+        cards.push({ id: uid('c'), type: 'judge', stem: stem, answer: (ans === '对' || ans === '√') ? '正确' : (ans === '错' || ans === '×') ? '错误' : ans, explain: explain, images: [] });
         return;
       }
       if (ans) {
         // 填空 / 问答 → qa 卡
-        cards.push({ id: uid('c'), type: 'qa', stem: stem, answer: ans, explain: '', images: [] });
+        cards.push({ id: uid('c'), type: 'qa', stem: stem, answer: ans, explain: explain, images: [] });
       }
     }
-    var curOptions = null;
 
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i].trim();
-      if (!line) { continue; }
+      if (!line) {
+        if (cur && cur.explainLines.length) cur.explainClosed = true;
+        continue;
+      }
       var optM = line.match(OPT_RE);
       var ansM = line.match(ANS_RE);
+      var expM = line.match(EXPLAIN_RE);
       var qM = line.match(/^\s*(?:问|Q)\s*[:：]\s*(.+)$/i);
       var aM = line.match(/^\s*(?:答|A)\s*[:：]\s*(.+)$/i);
 
-      if (qM) { flush(); curOptions = null; cur = { stemLines: [qM[1]], answer: '' }; continue; }
-      if (aM && cur && !curOptions) { cur.answer = aM[1].trim(); flush(); curOptions = null; continue; }
-      if (ansM && cur) { cur.answer = ansM[1].trim(); flush(); curOptions = null; continue; }
-      if (optM && cur) {
+      // 解析行：附到当前题（可多行，空行结束）
+      if (expM && cur) {
+        cur.explainLines.push(expM[1].trim());
+        continue;
+      }
+      // 解析续行：空行之前、且不是新题/答案/选项/标题
+      if (cur && cur.explainLines.length && !cur.explainClosed && !qM && !ansM &&
+          !(optM && !cur.answer) && !NUM_RE.test(line) && !/^#/.test(line) &&
+          !/[（(]\s*(√|×|对|错)\s*[）)]\s*[。.]?\s*$/.test(line)) {
+        cur.explainLines.push(line);
+        continue;
+      }
+      if (qM) { flush(); cur = newCur(qM[1]); continue; }
+      if (aM && cur && !curOptions && !cur.answer) { cur.answer = aM[1].trim(); continue; }
+      if (ansM && cur) { cur.answer = ansM[1].trim(); continue; }
+      if (optM && cur && !cur.answer) {
         if (!curOptions) curOptions = [];
         curOptions.push({ label: optM[1].toUpperCase(), text: optM[2].trim() });
         continue;
       }
-      // 判断题尾部标记可独立成卡
+      // 当前题已收尾（有答案 / 有解析 / 判断题尾标），遇到新内容先收尾
+      if (cur && (cur.answer || cur.explainLines.length || cur.tail)) flush();
+      // 判断题尾部标记可独立成卡（保留 cur 以便后续解析行挂上）
       if (/[（(]\s*(√|×|对|错)\s*[）)]\s*[。.]?\s*$/.test(line) && !cur) {
-        cur = { stemLines: [line], answer: '' }; curOptions = null; flush(); continue;
+        cur = newCur(line); cur.tail = true; continue;
       }
       // 新题干：带题号，或上一题已收尾
       if (NUM_RE.test(line) || !cur) {
-        flush(); curOptions = null;
-        cur = { stemLines: [line], answer: '' };
-        continue;
+        flush(); cur = newCur(line); continue;
       }
       // 续行并入题干（选项之后出现的普通行视为新题干）
       if (curOptions && curOptions.length) {
-        flush(); curOptions = null;
-        cur = { stemLines: [line], answer: '' };
+        flush(); cur = newCur(line);
       } else {
         cur.stemLines.push(line);
       }
