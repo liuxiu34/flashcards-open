@@ -316,4 +316,229 @@ ok('inline options on one line', () => {
   assert.strictEqual(cards[4].stem, '题干和选项在同一行的是哪道题？');
 });
 
+/* 16. 宽松格式：全角、Markdown 加粗、括号答案、答案换行、答案区多种写法 */
+ok('lenient formats and answer key variants', () => {
+  // 全角数字/字母 + 末尾答案区
+  let cards = DeckCore.parseQuestions([
+    '１．发现有人触电时，应先切断电源再施救。（ ）',
+    '２．发现电气火灾时，首先应该做什么？',
+    'Ａ．用水直接扑灭',
+    'Ｂ．切断电源',
+    '参考答案',
+    '１．√ ２．Ｂ'
+  ].join('\n'));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', 'B']);
+
+  // Markdown 加粗 + 解析
+  cards = DeckCore.parseQuestions([
+    '**1. 发现有人触电时，应先切断电源再施救。（√）**',
+    '**解析：正确表述。**',
+    '',
+    '**2. 发现电气火灾时，首先应该做什么？**',
+    '**A. 用水直接扑灭**',
+    '**B. 切断电源**',
+    '**答案：B**',
+    '**解析：先切断电源。**'
+  ].join('\n'));
+  assert.strictEqual(cards.length, 2);
+  assert.strictEqual(cards[0].explain, '正确表述。');
+  assert.strictEqual(cards[1].answer, 'B');
+  assert.strictEqual(cards[1].explain, '先切断电源。');
+
+  // 题干括号里的答案
+  cards = DeckCore.parseQuestions([
+    '1. 发现电气火灾时，首先应该做什么？（ B ）',
+    'A. 用水直接扑灭',
+    'B. 切断电源'
+  ].join('\n'));
+  assert.strictEqual(cards.length, 1);
+  assert.strictEqual(cards[0].answer, 'B');
+  assert.strictEqual(cards[0].stem, '发现电气火灾时，首先应该做什么？');
+
+  // 【答案】/ 正确答案是 / 答案单独一行
+  cards = DeckCore.parseQuestions([
+    '1. 发现有人触电时，应先切断电源再施救。（ ）',
+    '【答案】正确',
+    '2. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭',
+    'B. 切断电源',
+    '正确答案是B',
+    '3. 安全出口标志的颜色通常是？',
+    'A. 红色',
+    'B. 绿色',
+    '答案：',
+    'B'
+  ].join('\n'));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', 'B', 'B']);
+
+  // 答案区：短横线 / 括号 / 句号分隔、无空格连写、区间带顿号、章节前缀
+  cards = DeckCore.parseQuestions([
+    '1. 发现有人触电时，应先切断电源再施救。（ ）',
+    '2. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭',
+    'B. 切断电源',
+    '3. 安全出口标志的颜色通常是？',
+    'A. 红色',
+    'B. 绿色',
+    '参考答案',
+    '1-√ 2-B 3。（B）'
+  ].join('\n'));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', 'B', 'B']);
+
+  cards = DeckCore.parseQuestions([
+    '1. 发现有人触电时，应先切断电源再施救。（ ）',
+    '2. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭',
+    'B. 切断电源',
+    '3. 安全出口标志的颜色通常是？',
+    'A. 红色',
+    'B. 绿色',
+    '参考答案',
+    '1.√2.B3.B'
+  ].join('\n'));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', 'B', 'B']);
+
+  cards = DeckCore.parseQuestions([
+    '1. 发现有人触电时，应先切断电源再施救。（ ）',
+    '2. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭',
+    'B. 切断电源',
+    '3. 安全出口标志的颜色通常是？',
+    'A. 红色',
+    'B. 绿色',
+    '参考答案',
+    '1-3：√、B、B'
+  ].join('\n'));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', 'B', 'B']);
+
+  cards = DeckCore.parseQuestions([
+    '一、判断题',
+    '1. 发现有人触电时，应先切断电源再施救。（ ）',
+    '2. 灭火器可以放在高温暴晒的地方。（ ）',
+    '二、单选题',
+    '3. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭',
+    'B. 切断电源',
+    '参考答案',
+    '一、判断题：1-2 √×',
+    '二、单选题：3.B'
+  ].join('\n'));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', '错误', 'B']);
+
+  // Markdown 表格答案 / 竖排对照表
+  cards = DeckCore.parseQuestions([
+    '1. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭',
+    'B. 切断电源',
+    '2. 安全出口标志的颜色通常是？',
+    'A. 红色',
+    'B. 绿色',
+    '',
+    '| 题号 | 1 | 2 |',
+    '| --- | --- | --- |',
+    '| 答案 | B | B |'
+  ].join('\n'));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['B', 'B']);
+
+  cards = DeckCore.parseQuestions([
+    '1. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭',
+    'B. 切断电源',
+    '2. 安全出口标志的颜色通常是？',
+    'A. 红色',
+    'B. 绿色',
+    '参考答案',
+    '题号',
+    '1',
+    '2',
+    '答案',
+    'B',
+    'B'
+  ].join('\n'));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['B', 'B']);
+
+  // 页脚、空格选项、字间空格、T/F、判断题 A/B、解析单独一行、列表符号
+  cards = DeckCore.parseQuestions([
+    '1. 发现电气火灾时，首先应该做什么？',
+    'A 用水直接扑灭',
+    'B 切断电源',
+    '第 1 页 共 3 页',
+    '答案：B'
+  ].join('\n'));
+  assert.strictEqual(cards.length, 1);
+  assert.strictEqual(cards[0].answer, 'B');
+
+  cards = DeckCore.parseQuestions('1. 发 现 有 人 触 电 时 ， 应 先 切 断 电 源 再 施 救 。 （ √ ）');
+  assert.strictEqual(cards.length, 1);
+  assert.strictEqual(cards[0].answer, '正确');
+
+  cards = DeckCore.parseQuestions([
+    '1. 发现有人触电时，应先切断电源再施救。（ ）',
+    '答案：T',
+    '2. 灭火器可以放在高温暴晒的地方。（ ）',
+    '答案：F'
+  ].join('\n'));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', '错误']);
+
+  cards = DeckCore.parseQuestions([
+    '一、判断题',
+    '1. 发现有人触电时，应先切断电源再施救。（ ）',
+    '2. 灭火器可以放在高温暴晒的地方。（ ）',
+    '参考答案',
+    '1.A 2.B'
+  ].join('\n'));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', '错误']);
+
+  cards = DeckCore.parseQuestions([
+    '1. 发现有人触电时，应先切断电源再施救。（√）',
+    '解析',
+    '正确表述：发现有人触电时，应先切断电源再施救。'
+  ].join('\n'));
+  assert.strictEqual(cards[0].explain, '正确表述：发现有人触电时，应先切断电源再施救。');
+
+  cards = DeckCore.parseQuestions('- 1. 发现有人触电时，应先切断电源再施救。（√）\n- 2. 灭火器可以放在高温暴晒的地方。（×）');
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', '错误']);
+});
+
+/* 17. 诊断信息 */
+ok('diagnoseQuestions reports what is missing', () => {
+  const d1 = DeckCore.diagnoseQuestions('1. 发现有人触电时，应先切断电源再施救。（ ）\n2. 灭火器可以放在高温暴晒的地方。（ ）');
+  assert.strictEqual(d1.cards, 0);
+  assert.strictEqual(d1.numbered, 2);
+  assert.strictEqual(d1.answerLines, 0);
+  assert.strictEqual(d1.keyCount, 0);
+  const d2 = DeckCore.diagnoseQuestions('1. 发现有人触电时，应先切断电源再施救。（√）');
+  assert.strictEqual(d2.cards, 1);
+});
+
+/* 18. 分节重新编号的答案区 + 选项行尾答案 */
+ok('section-restarting answer keys and inline answers', () => {
+  let cards = DeckCore.parseQuestions([
+    '一、判断题',
+    '1. 发现有人触电时，应先切断电源再施救。（ ）',
+    '2. 灭火器可以放在高温暴晒的地方。（ ）',
+    '二、单选题',
+    '1. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭',
+    'B. 切断电源',
+    '2. 安全出口标志的颜色通常是？',
+    'A. 红色',
+    'B. 绿色',
+    '参考答案',
+    '一、判断题',
+    '1.√ 2.×',
+    '二、单选题',
+    '1.B 2.B'
+  ].join('\n'));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['正确', '错误', 'B', 'B']);
+
+  cards = DeckCore.parseQuestions([
+    '1. 发现电气火灾时，首先应该做什么？',
+    'A. 用水直接扑灭 B. 切断电源 C. 打开门窗通风 D. 继续观察 答案：B',
+    '2. 安全出口标志的颜色通常是？',
+    'A.红色B.黄色C.绿色D.蓝色答案：C'
+  ].join('\n'));
+  assert.deepStrictEqual(cards.map(c => c.answer), ['B', 'C']);
+});
+
 console.log('\nAll ' + passed + ' tests passed.');

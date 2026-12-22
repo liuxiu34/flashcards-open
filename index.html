@@ -1075,7 +1075,7 @@ img{max-width:100%}
         <div class="doc-guide">
           <div class="doc-guide-head">
             <b>先看看示例文档，对照自己的题库合不合适</b>
-            支持判断题、单选题、填空题、问答题 4 种格式，选项可以每行一个也可以写在同一行，答案和解析都会保留（解析显示在卡片背面）。如果自己的题库文档格式不合适，可以复制下方的 AI 提示词，让 AI 按示例格式改写后再导入。简答题、论述题、计算题等需要大段描述或写公式的题目暂不支持，会跳过。
+            支持判断题、单选题、填空题、问答题 4 种格式，选项可以每行一个也可以写在同一行，答案和解析都会保留（解析显示在卡片背面）。也支持前面完整试卷、末尾统一给答案（1.A 2.C / 1-5 ABCDA / 题号答案表）的试卷。如果自己的题库文档格式不合适，可以复制下方的 AI 提示词，让 AI 按示例格式改写后再导入。简答题、论述题、计算题等需要大段描述或写公式的题目暂不支持，会跳过。
           </div>
           <div class="data-tools" style="margin-bottom:0">
             <button class="btn btn-flip mini" id="btnPreviewSample">👀 在线预览示例</button>
@@ -2019,6 +2019,70 @@ function loadScript(src){
   });
   return loadedScripts[src];
 }
+/* DOCX 表格题库：把「序号 / 题型 / 题干 / 选项 / 答案 / 解析」这类表格行转成题目文本 */
+function docxHtmlToText(html){
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const out = [];
+  let questionRows = 0;
+  const typeRe = /^(?:判断题|是非题|单选题|单项选择题|选择题|多选题|多项选择题|填空题|问答题|简答题|论述题|计算题)$/;
+  const ansRe = /^(?:[A-Ha-h]|√|×|对|错|正确|错误|T|F)$/;
+  function optionCount(s){
+    const marks = s.match(/(?:^|[\s　])[（(]?[A-H]\s*[）).、．:：。]/g) || [];
+    return marks.length;
+  }
+  function splitOptions(s){
+    let lines = s.replace(/(?:^|[\s　])(?=[（(]?[A-H]\s*[）).、．:：。])/g, '\n').split('\n').map(function(x){ return x.trim(); }).filter(Boolean);
+    if(lines.length < 2){
+      lines = s.replace(/(?=[A-H][.、．:：)）])/g, '\n').split('\n').map(function(x){ return x.trim(); }).filter(Boolean);
+    }
+    return lines;
+  }
+  const headerRe = /^(?:序号|题号|编号|题型|类型|题目|题干|问题|选项|答案|正确答案|参考答案|解析|答案解析|难度|分类|来源|备注|知识点|分值)$/;
+  function tableToBlocks(table){
+    table.querySelectorAll('tr').forEach(function(tr){
+      const cells = Array.prototype.map.call(tr.querySelectorAll('th,td'), function(td){ return td.textContent.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+      if(cells.length < 2) return;
+      if(cells.every(function(c){ return headerRe.test(c); })) return;
+      let num = '', type = '', options = '', answer = '', explain = '', stem = '';
+      const rest = [];
+      cells.forEach(function(c){
+        if(!num && /^\d+$/.test(c)) { num = c; return; }
+        if(!type && typeRe.test(c)) { type = c; return; }
+        if(!options && optionCount(c) >= 2) { options = c; return; }
+        rest.push(c);
+      });
+      let ansIdx = -1;
+      rest.forEach(function(c, i){ if(ansIdx < 0 && ansRe.test(c)) ansIdx = i; });
+      if(ansIdx < 0){
+        rest.forEach(function(c, i){ if(ansIdx < 0 && c.length <= 12 && !/[。；;]/.test(c) && !headerRe.test(c)) ansIdx = i; });
+      }
+      if(ansIdx >= 0){ answer = rest[ansIdx]; rest.splice(ansIdx, 1); }
+      if(rest.length){
+        let maxI = 0;
+        rest.forEach(function(c, i){ if(c.length > rest[maxI].length) maxI = i; });
+        stem = rest[maxI];
+        rest.splice(maxI, 1);
+        if(rest.length) explain = rest.join(' ');
+      }
+      if(!stem) return;
+      if(!answer && !options) return;
+      questionRows++;
+      let block = (num ? num + '. ' : '') + stem;
+      if(options) block += '\n' + splitOptions(options).join('\n');
+      if(answer) block += '\n答案：' + answer;
+      if(explain) block += '\n解析：' + explain;
+      out.push(block);
+    });
+  }
+  doc.body.querySelectorAll('p, table').forEach(function(el){
+    if(el.tagName === 'TABLE'){ tableToBlocks(el); return; }
+    if(el.closest('table')) return;
+    const t = el.textContent.trim();
+    if(t) out.push(t);
+  });
+  if(!questionRows) return '';
+  return out.join('\n\n');
+}
 async function parseDocument(file){
   const name = (file.name||'').toLowerCase();
   if(name.endsWith('.txt') || name.endsWith('.md') || name.endsWith('.markdown') || file.type.indexOf('text/')===0){
@@ -2027,6 +2091,11 @@ async function parseDocument(file){
   if(name.endsWith('.docx')){
     await loadScript('vendor/mammoth.browser.min.js');
     const buf = await file.arrayBuffer();
+    try{
+      const htmlRes = await window.mammoth.convertToHtml({arrayBuffer: buf});
+      const tableText = docxHtmlToText(htmlRes.value || '');
+      if(tableText) return tableText;
+    }catch(e){}
     const res = await window.mammoth.extractRawText({arrayBuffer: buf});
     return res.value || '';
   }
@@ -2140,7 +2209,7 @@ async function loadSampleDoc(file){
   return SAMPLE_DOCS[key];
 }
 const AI_REWRITE_PROMPT = [
-  '请把下面的题库文档整理成「闪卡」可以识别的纯文本格式，只输出整理后的文本，不要解释，不要用表格或代码块。',
+  '请把下面的题库文档整理成「闪卡」可以识别的纯文本格式，只输出整理后的纯文本，不要解释，不要用 Markdown 加粗、标题、表格或代码块。',
   '',
   '格式要求（每道题之间空一行）：',
   '1. 判断题：题干单独一行，以（√）或（×）结尾；也可以题干下一行写「答案：正确」或「答案：错误」。',
@@ -2238,7 +2307,18 @@ function bindDecksUI(){
     const text = document.getElementById('docText').value;
     if(!text.trim()){ toast('先选择文档或粘贴文本'); return; }
     const cards = DeckCore.parseQuestions(text);
-    if(!cards.length){ toast('没识别到题目格式：对照示例文档检查格式，或复制 AI 提示词让 AI 改写后再导入'); return; }
+    if(!cards.length){
+      const dg = DeckCore.diagnoseQuestions ? DeckCore.diagnoseQuestions(text) : null;
+      let msg = '没识别到题目格式';
+      if(dg){
+        if(dg.keyCount === 0 && dg.answerLines === 0) msg = '没识别到答案：答案要写成「答案：B」这种行，或在末尾加「参考答案」区（如 1.A 2.C）';
+        else if(dg.numbered === 0) msg = '没识别到题号：题干要以 1. / 1、/（1）开头';
+        else msg = '没识别到完整题目（检测到 '+dg.numbered+' 个题号、'+dg.optionLines+' 个选项、'+dg.answerLines+' 个答案行'+(dg.keyCount?'、答案区 '+dg.keyCount+' 条':'')+'）';
+      }
+      document.getElementById('docStatus').textContent = msg + '。可对照示例文档检查格式，或复制 AI 提示词让 AI 改写后再导入';
+      toast('没识别到题目格式，原因见上方提示');
+      return;
+    }
     const title = document.getElementById('editorTitle').value.trim() || '未命名卡组';
     if(!saveDirectly){
       openEditor(cards, title, null, editorSource || '规则识别生成');
