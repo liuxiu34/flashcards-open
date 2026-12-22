@@ -795,7 +795,7 @@ img{max-width:100%}
 .pack-ico{font-size:36px;margin:20px 0 8px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.25))}
 .pack-title{font-family:var(--font-display);font-size:19px;line-height:1.35;letter-spacing:.02em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .pack-meta{margin-top:auto;font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;opacity:.92;line-height:1.75}
-.pack-badge{position:absolute;right:12px;top:12px;z-index:3;background:rgba(255,255,255,.94);color:#0d2137;font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;letter-spacing:.06em}
+.pack-badge{background:rgba(255,255,255,.94);color:#0d2137;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;letter-spacing:.04em}
 .pack-badge.sample{background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.55)}
 .pack-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:4px}
 .pack-arrow{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--rule);background:#fff;color:var(--ink);font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center;transition:.18s;flex:none}
@@ -1176,9 +1176,9 @@ img{max-width:100%}
 
 <div class="toast" id="toast"></div>
 
-<script src="js/deck-core.js?v=20261222-9"></script>
+<script src="js/deck-core.js?v=20261222-10"></script>
 <script>
-const APP_VERSION = '2026-12-22.9';
+const APP_VERSION = '2026-12-22.10';
 let QS = [];               // 当前卡组转换出的题目列表
 let SAMPLE_DECK = null;    // 示例卡组（decks/sample-hv.json 加载）
 const $ = s => document.querySelector(s);
@@ -2070,10 +2070,10 @@ function renderDecks(){
     const isCur = d.id === DB.currentDeckId;
     const isSample = SAMPLE_DECK && d.id === SAMPLE_DECK.id;
     const st = deckStats(d);
-    const badge = isCur ? '<span class="pack-badge">当前使用</span>' : (isSample ? '<span class="pack-badge sample">示例</span>' : '');
-    return '<div class="pack" data-pack="'+i+'" style="background:linear-gradient(150deg,'+pal[0]+','+pal[1]+')">' + badge +
+    const badge = isCur ? '<span class="pack-badge">当前使用</span>' : (isSample ? '<span class="pack-badge sample">示例</span>' : '<span>'+String(i+1).padStart(2,'0')+'</span>');
+    return '<div class="pack" data-pack="'+i+'" style="background:linear-gradient(150deg,'+pal[0]+','+pal[1]+')">' +
       '<div class="pack-inner">' +
-        '<div class="pack-top"><span>卡包 · DECK</span><span>'+String(i+1).padStart(2,'0')+'</span></div>' +
+        '<div class="pack-top"><span>卡包 · DECK</span>'+badge+'</div>' +
         '<div class="pack-ico">'+packIcon(d)+'</div>' +
         '<div class="pack-title">'+esc(d.title)+'</div>' +
         '<div class="pack-meta">'+st.total+' 张卡 · 已掌握 '+st.ok+'<br>'+esc(packTypeText(d))+'</div>' +
