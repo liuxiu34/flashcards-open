@@ -968,6 +968,7 @@ img{max-width:100%}
         </div>
         <textarea class="code-box" id="codeBox" placeholder="把进度码粘贴到这里，然后点「粘贴进度码导入」；也可以在这里查看刚复制的内容"></textarea>
         <input type="file" id="fileInput" accept=".json,application/json" style="display:none">
+        <div class="sync-status" id="appVer" style="margin-left:0;margin-top:8px"></div>
       </div>
 
       <div class="panel">
@@ -1130,8 +1131,9 @@ img{max-width:100%}
 
 <div class="toast" id="toast"></div>
 
-<script src="js/deck-core.js"></script>
+<script src="js/deck-core.js?v=20261222-4"></script>
 <script>
+const APP_VERSION = '2026-12-22.4';
 let QS = [];               // 当前卡组转换出的题目列表
 let SAMPLE_DECK = null;    // 示例卡组（decks/sample-hv.json 加载）
 const $ = s => document.querySelector(s);
@@ -3292,6 +3294,9 @@ async function enterApp(){
   }
 }
 function boot(){
+  const verEl = document.getElementById('appVer');
+  if(verEl) verEl.textContent = '版本 ' + APP_VERSION;
+  console.log('flashcards-open ' + APP_VERSION);
   applyHashConfig();
   applyHashPair();
   const hasAuth = !!localStorage.getItem(AUTH_KEY);
