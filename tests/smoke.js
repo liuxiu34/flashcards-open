@@ -32,6 +32,22 @@ w.eval(inline);
   F.show('decks');
   console.log('deck packs',w.document.querySelectorAll('#packStage .pack').length, w.document.getElementById('packInfo').textContent.replace(/\s+/g,' ').slice(0,120));
   console.log('pack dots',w.document.querySelectorAll('#packDots .pack-dot').length,'center pack',!!w.document.querySelector('#packStage .pack.is-center'));
+  // deck sub-tabs + editor search/pagination
+  console.log('deck subtabs',[...w.document.querySelectorAll('#deckSubtabs .tab')].map(b=>b.dataset.deckTab).join(' | '),'choose shown',w.document.getElementById('deckPaneChoose').style.display!=='none');
+  w.document.querySelector('#deckSubtabs .tab[data-deck-tab="import"]').click();
+  console.log('import pane shown',w.document.getElementById('deckPaneImport').style.display!=='none');
+  w.document.getElementById('btnTrySample').click();
+  await new Promise(r=>setTimeout(r,100));
+  const edRows=()=>w.document.querySelectorAll('#editorList .edit-row').length;
+  console.log('editor tab',w.document.querySelector('#deckSubtabs .tab[aria-pressed="true"]').dataset.deckTab,'rows',edRows(),'status',w.document.getElementById('edStatus').textContent);
+  const si=w.document.getElementById('edSearchInput');
+  si.value='10'; si.dispatchEvent(new w.Event('input',{bubbles:true}));
+  console.log('search #10 hit',w.document.querySelector('#editorList .edit-row.is-hit b').textContent,w.document.querySelector('#editorList .edit-row.is-hit [data-f="answer"]').value);
+  w.document.getElementById('edSearchClear').click();
+  const ps=w.document.getElementById('edPageSize'); ps.value='10'; ps.dispatchEvent(new w.Event('change',{bubbles:true}));
+  console.log('page size 10 rows',edRows(),'pager',w.document.getElementById('edPager').textContent.replace(/\s+/g,' ').slice(0,40));
+  w.document.querySelector('#edPager [data-pg="next"]').click();
+  console.log('page 2 rows',edRows(),'first',w.document.querySelector('#editorList .edit-row b').textContent);
   // custom qa deck + self grade + isolation
   const deck=w.DeckCore.normalizeDeck({id:'deck-qa',title:'问答测试',cards:[{id:'c1',type:'qa',stem:'水的化学式？',answer:'H2O'}]});
   F.DB.decks.push(deck); F.applyDeck(deck); F.show('practice');

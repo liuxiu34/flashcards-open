@@ -815,6 +815,25 @@ img{max-width:100%}
   .pack-title{font-size:16px}
   .pack-meta{font-size:10px}
 }
+.deck-subtabs{margin-bottom:12px}
+.ed-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 4px}
+.ed-toolbar select,.ed-toolbar input{border:1px solid var(--rule);border-radius:9px;padding:8px 10px;font-family:var(--font-body);font-size:13px;color:var(--ink);background:#fff;min-height:38px}
+.ed-toolbar input{flex:1 1 180px;min-width:120px}
+.ed-toolbar input:focus,.ed-toolbar select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(27,98,214,.1)}
+.ed-status{font-size:12px;color:var(--ink-faint);line-height:1.7;margin:2px 0 10px;min-height:18px}
+.edit-row.is-hit{border-color:var(--blue);box-shadow:0 0 0 3px rgba(27,98,214,.14);background:#f5f9ff}
+.edit-row .er-num{font-family:var(--font-mono);font-size:11px;color:var(--ink-faint);letter-spacing:.04em}
+.ed-pager{margin-top:4px}
+.pg-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;margin-top:10px}
+.pg-btn{border:1.5px solid var(--rule);background:#fff;color:var(--ink);border-radius:9px;min-width:34px;height:34px;padding:0 10px;font-size:12.5px;cursor:pointer;font-family:var(--font-body)}
+.pg-btn:hover:not(:disabled){border-color:var(--blue);color:var(--blue)}
+.pg-btn.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.pg-btn:disabled{opacity:.4;cursor:default}
+.pg-gap{color:var(--ink-faint);padding:0 2px}
+.pg-opts{gap:10px;font-size:12px;color:var(--ink-faint)}
+.pg-opts select,.pg-opts input{border:1px solid var(--rule);border-radius:8px;padding:5px 8px;font-size:12.5px;background:#fff;color:var(--ink);font-family:var(--font-body)}
+.pg-opts input{width:56px;text-align:center}
+.pg-jump{display:inline-flex;align-items:center;gap:5px}
 .doc-text{min-height:180px;max-height:46vh;font-family:var(--font-body);font-size:14px;line-height:1.75;color:var(--ink)}
 .doc-guide{border:1px dashed var(--rule);border-radius:12px;background:#fff;padding:12px 14px;margin-bottom:12px}
 .doc-guide-head{font-size:12.5px;line-height:1.75;color:var(--ink-soft);margin-bottom:10px}
@@ -836,6 +855,11 @@ img{max-width:100%}
   .edit-row .er-grid{grid-template-columns:1fr}
   .deck-actions .btn{flex:1 1 auto;justify-content:center}
   .doc-text{min-height:150px}
+  .ed-toolbar select,.ed-toolbar input{flex:1 1 100%;min-width:0}
+  .ed-toolbar .btn{flex:1 1 calc(50% - 4px);justify-content:center}
+  .pg-opts{justify-content:flex-start}
+  #deckSubtabs{flex-wrap:wrap;overflow:visible;padding-right:0;-webkit-mask-image:none;mask-image:none}
+  #deckSubtabs .tab{min-height:36px;padding:7px 11px;font-size:12.5px}
 }
 </style>
 <link rel="manifest" href="manifest.json">
@@ -1084,6 +1108,15 @@ img{max-width:100%}
   <!-- ============ DECKS ============ -->
   <section class="view" id="viewDecks">
     <div class="home">
+      <div class="deck-subtabs">
+        <div class="tabs" id="deckSubtabs">
+          <button class="tab" data-deck-tab="choose" aria-pressed="true">🗂️ 选择卡组</button>
+          <button class="tab" data-deck-tab="import" aria-pressed="false">⬆ 导入 / 生成</button>
+          <button class="tab" data-deck-tab="edit" aria-pressed="false">✏️ 卡组编辑<span class="cnt" id="deckEditCnt"></span></button>
+        </div>
+      </div>
+
+      <div id="deckPaneChoose">
       <div class="panel">
         <div class="panel-head"><h3>我的卡组</h3>
           <div class="panel-sub" style="margin:0;margin-left:auto">左右滑动转盘选一套卡组，进度按卡组隔离</div>
@@ -1097,10 +1130,12 @@ img{max-width:100%}
         <div class="pack-info" id="packInfo"></div>
         <div class="data-tools pack-actions" id="packActions"></div>
       </div>
+      </div>
 
+      <div id="deckPaneImport" style="display:none">
       <div class="panel">
         <div class="panel-head"><h3>导入卡组</h3>
-          <div class="panel-sub" style="margin:0;margin-left:auto">导入别人分享的卡组 JSON；从文档生成闪卡在下方</div>
+          <div class="panel-sub" style="margin:0;margin-left:auto">导入别人分享的卡组 JSON</div>
         </div>
         <div class="data-tools" style="margin-bottom:0">
           <button class="btn btn-flip" id="btnImportDeck">⬆ 导入卡组 JSON</button>
@@ -1152,21 +1187,43 @@ img{max-width:100%}
           </div>
         </div>
       </div>
+      </div>
 
-      <div class="panel" id="editorPanel" style="display:none">
-        <div class="panel-head"><h3>卡组编辑</h3>
-          <div class="panel-sub" style="margin:0;margin-left:auto">确认无误再保存，生成结果不会直接入库</div>
-        </div>
-        <div class="sync-row">
-          <span class="slab">卡组名</span>
-          <input type="text" id="editorTitle" class="sinput wide" placeholder="给这个卡组起个名字">
-          <span class="sync-status" id="editorCount"></span>
-        </div>
-        <div id="editorList"></div>
-        <div class="data-tools" style="margin-top:12px">
-          <button class="btn btn-ok" id="btnSaveDeck">💾 保存卡组并切换</button>
-          <button class="btn btn-flip" id="btnAddCard">＋ 手工加一张问答卡</button>
-          <button class="btn btn-prev" id="btnCancelEdit">放弃编辑</button>
+      <div id="deckPaneEdit" style="display:none">
+        <div class="panel" id="editorPanel">
+          <div class="panel-head"><h3>卡组编辑</h3>
+            <div class="panel-sub" style="margin:0;margin-left:auto">按题号或关键词找到题目，改完保存</div>
+          </div>
+          <div class="sync-row">
+            <span class="slab" style="width:auto">正在编辑</span>
+            <select id="editorDeckSelect" aria-label="选择要编辑的卡组"></select>
+            <span class="slab" style="width:auto">卡组名</span>
+            <input type="text" id="editorTitle" class="sinput wide" placeholder="给这个卡组起个名字">
+            <span class="sync-status" id="editorCount"></span>
+          </div>
+          <div class="ed-toolbar" id="edToolbar">
+            <select id="edTypeFilter" aria-label="按题型筛选">
+              <option value="all">全部题型</option>
+              <option value="judge">判断题</option>
+              <option value="choice">单选题</option>
+              <option value="qa">问答卡</option>
+            </select>
+            <select id="edSearchMode" aria-label="搜索方式">
+              <option value="num">按题号</option>
+              <option value="kw">按关键词</option>
+            </select>
+            <input type="text" id="edSearchInput" class="sinput wide" placeholder="输入题号，如 12">
+            <button class="btn btn-flip mini" id="edSearchClear">清除</button>
+            <button class="btn btn-flip mini" id="edRefresh">↻ 刷新</button>
+          </div>
+          <div class="ed-status" id="edStatus"></div>
+          <div id="editorList"></div>
+          <div class="ed-pager" id="edPager"></div>
+          <div class="data-tools" style="margin-top:12px;margin-bottom:0">
+            <button class="btn btn-ok" id="btnSaveDeck">💾 保存卡组</button>
+            <button class="btn btn-flip" id="btnAddCard">＋ 新增一张卡</button>
+            <button class="btn btn-prev" id="btnCancelEdit">↩ 放弃修改</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1176,9 +1233,9 @@ img{max-width:100%}
 
 <div class="toast" id="toast"></div>
 
-<script src="js/deck-core.js?v=20261222-12"></script>
+<script src="js/deck-core.js?v=20261222-13"></script>
 <script>
-const APP_VERSION = '2026-12-22.12';
+const APP_VERSION = '2026-12-22.13';
 let QS = [];               // 当前卡组转换出的题目列表
 let SAMPLE_DECK = null;    // 示例卡组（decks/sample-hv.json 加载）
 const $ = s => document.querySelector(s);
@@ -1308,7 +1365,10 @@ function show(view){
   if(view==='practice'){ if(!state.pool.length) startRound(); else renderPractice(); }
   if(view==='exam'){ if(!state.exam){ if(!restoreExamDraft()) buildExam(); } else renderExam(); }
   if(view==='wrongbook') renderWrongbook();
-  if(view==='decks') renderDecks();
+  if(view==='decks'){
+    if(deckTab === 'import' || (deckTab === 'edit' && !editorCards.length)) setDeckSubTab('choose');
+    else { renderDecks(); if(deckTab==='edit') renderEditor(); }
+  }
   window.scrollTo(0,0);
 }
 
@@ -1971,6 +2031,14 @@ document.addEventListener('keydown', function(e){
 let editorCards = [];        // 编辑中的卡片（未保存）
 let editorDeckId = null;     // 正在编辑的已有卡组 id，null 为新建
 let editorSource = '';
+let editorDirty = false;
+let editorPage = 1;
+let editorPageSize = 20;
+let editorTypeFilter = 'all';
+let editorSearchMode = 'num';
+let editorSearchText = '';
+let editorHitIdx = null;
+let deckTab = 'choose';      // 卡组页子标签：choose 选择 / import 导入 / edit 编辑
 
 function deckStats(deck){
   const qs = DeckCore.deckToQuestions(deck);
@@ -2096,6 +2164,16 @@ function renderDecks(){
     '<button class="btn btn-prev" data-pack-del="'+esc(sel.id)+'">删除</button>');
 
   layoutPacks();
+  const editCnt = document.getElementById('deckEditCnt');
+  if(editCnt){
+    let cnt = editorCards.length;
+    if(!cnt && DB.decks.length){
+      const cur = currentDeck();
+      const d = cur ? DB.decks.filter(function(x){ return x.id===cur.id; })[0] : null;
+      if(d) cnt = d.cards.length;
+    }
+    editCnt.textContent = cnt ? ' ' + cnt : '';
+  }
 
   stage.querySelectorAll('.pack').forEach(function(p){
     p.onclick = function(){
@@ -2288,59 +2366,282 @@ async function parseDocument(file){
   throw new Error('不支持的格式，请用 TXT / Markdown / DOCX / PDF');
 }
 
+/* ---- 卡组页子标签：选择 / 导入 / 编辑 ---- */
+function setDeckSubTab(tab){
+  if(tab !== 'choose' && tab !== 'import' && tab !== 'edit') tab = 'choose';
+  deckTab = tab;
+  Array.prototype.forEach.call(document.querySelectorAll('#deckSubtabs .tab'), function(b){
+    b.setAttribute('aria-pressed', b.dataset.deckTab === tab ? 'true' : 'false');
+  });
+  [['choose','deckPaneChoose'],['import','deckPaneImport'],['edit','deckPaneEdit']].forEach(function(pair){
+    const el = document.getElementById(pair[1]);
+    if(el) el.style.display = pair[0] === tab ? '' : 'none';
+  });
+  if(tab === 'choose') renderDecks();
+  if(tab === 'edit'){
+    if(!editorCards.length && editorDeckId === null) loadEditorFromDeck();
+    renderEditor();
+  }
+}
+
 /* ---- 卡组编辑器 ---- */
+function cloneCards(cards){
+  return (cards||[]).map(function(c){ return JSON.parse(JSON.stringify(c)); });
+}
+function resetEditorView(){
+  editorPage = 1; editorTypeFilter = 'all'; editorSearchMode = 'num';
+  editorSearchText = ''; editorHitIdx = null;
+  syncEditorControls();
+}
+function syncEditorControls(){
+  const tf = document.getElementById('edTypeFilter');
+  const sm = document.getElementById('edSearchMode');
+  const inp = document.getElementById('edSearchInput');
+  if(tf) tf.value = editorTypeFilter;
+  if(sm) sm.value = editorSearchMode;
+  if(inp){
+    inp.value = editorSearchText;
+    inp.placeholder = editorSearchMode === 'num' ? '输入题号，如 12' : '输入关键词，搜题干、答案、解析';
+  }
+}
+function loadEditorFromDeck(deckId){
+  let d = null;
+  if(deckId) d = DB.decks.filter(function(x){ return x.id === deckId; })[0] || null;
+  else {
+    const cur = currentDeck();
+    if(cur) d = DB.decks.filter(function(x){ return x.id === cur.id; })[0] || null;
+    if(!d && DB.decks.length) d = DB.decks[0];
+  }
+  if(!d){
+    editorCards = []; editorDeckId = null; editorSource = '';
+    document.getElementById('editorTitle').value = '';
+  } else {
+    editorCards = cloneCards(d.cards);
+    editorDeckId = d.id; editorSource = d.source || '';
+    document.getElementById('editorTitle').value = d.title;
+  }
+  editorDirty = false;
+  resetEditorView();
+}
 function openEditor(cards, title, deckId, source){
   editorCards = cards; editorDeckId = deckId || null; editorSource = source || '';
+  editorDirty = false;
   document.getElementById('editorTitle').value = title || '';
-  document.getElementById('editorPanel').style.display = '';
+  resetEditorView();
+  setDeckSubTab('edit');
   renderEditor();
-  document.getElementById('editorPanel').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function renderEditorDeckSelect(){
+  const sel = document.getElementById('editorDeckSelect');
+  if(!sel) return;
+  const opts = [];
+  if(editorDeckId === null && editorCards.length){
+    const t = document.getElementById('editorTitle').value.trim() || '未命名卡组';
+    opts.push('<option value="__draft__" selected>未保存的草稿：'+esc(t)+'（'+editorCards.length+' 张）</option>');
+  }
+  DB.decks.forEach(function(d){
+    opts.push('<option value="'+esc(d.id)+'"'+(d.id===editorDeckId?' selected':'')+'>'+esc(d.title)+'（'+d.cards.length+' 张）</option>');
+  });
+  opts.push('<option value="__new__"'+(editorDeckId===null && !editorCards.length?' selected':'')+'>＋ 新建空卡组</option>');
+  sel.innerHTML = opts.join('');
+}
+function editorFilteredIdx(){
+  const kw = editorSearchMode === 'kw' ? editorSearchText.trim().toLowerCase() : '';
+  const out = [];
+  editorCards.forEach(function(c, i){
+    if(editorTypeFilter !== 'all' && c.type !== editorTypeFilter) return;
+    if(kw){
+      const hay = [c.stem||'', c.answer||'', c.explain||'', (c.options||[]).map(function(o){ return o.label+' '+o.text; }).join(' ')].join(' ').toLowerCase();
+      if(hay.indexOf(kw) < 0) return;
+    }
+    out.push(i);
+  });
+  return out;
+}
+function editorRowHTML(c, i){
+  const optText = c.type==='choice' ? (c.options||[]).map(function(o){ return o.label+'. '+o.text; }).join('\n') : '';
+  return '<div class="edit-row'+(editorHitIdx===i?' is-hit':'')+'" data-i="'+i+'">' +
+    '<div class="er-head"><b>#'+(i+1)+'</b>' +
+    '<select data-f="type">' +
+      '<option value="judge"'+(c.type==='judge'?' selected':'')+'>判断题</option>' +
+      '<option value="choice"'+(c.type==='choice'?' selected':'')+'>单选题</option>' +
+      '<option value="qa"'+(c.type==='qa'?' selected':'')+'>问答卡</option>' +
+    '</select>' +
+    '<button class="btn btn-prev mini" data-del="'+i+'" style="margin-left:auto">删除</button></div>' +
+    '<label>题干 / 问题</label><textarea data-f="stem">'+esc(c.stem)+'</textarea>' +
+    (c.type==='choice' ? '<label style="margin-top:8px">选项（每行一个，A. 内容）</label><textarea data-f="options">'+esc(optText)+'</textarea>' : '') +
+    '<div class="er-grid"><div><label>答案'+(c.type==='judge'?'（正确/错误）':(c.type==='choice'?'（选项字母）':''))+'</label>' +
+    '<input type="text" data-f="answer" value="'+esc(c.answer)+'"></div>' +
+    '<div><label>解析（可选）</label><input type="text" data-f="explain" value="'+esc(c.explain||'')+'"></div></div>' +
+    '</div>';
+}
+function bindEditorRow(row){
+  const i = Number(row.dataset.i);
+  row.querySelectorAll('[data-f]').forEach(function(inp){
+    inp.onchange = function(){
+      const f = inp.dataset.f;
+      editorDirty = true;
+      if(f==='type'){
+        editorCards[i].type = inp.value;
+        if(inp.value==='choice' && !editorCards[i].options) editorCards[i].options=[{label:'A',text:''},{label:'B',text:''}];
+        renderEditor();
+      }
+      else if(f==='options'){
+        editorCards[i].options = inp.value.split('\n').map(function(line, j){
+          const m = line.trim().match(/^[（(]?([A-H])[）).、．:：]\s*(.+)$/);
+          return m ? {label:m[1].toUpperCase(), text:m[2].trim()} : {label:'ABCDEFGH'[j]||String(j+1), text:line.trim()};
+        }).filter(function(o){ return o.text; });
+      }
+      else editorCards[i][f] = inp.value;
+    };
+  });
+  const del = row.querySelector('[data-del]');
+  if(del) del.onclick = function(){
+    editorCards.splice(i,1);
+    editorDirty = true;
+    if(editorHitIdx === i) editorHitIdx = null;
+    else if(editorHitIdx != null && editorHitIdx > i) editorHitIdx--;
+    renderEditor();
+  };
+}
+function renderPagerHTML(page, pages, count){
+  const btns = [];
+  btns.push('<button class="pg-btn" data-pg="prev"'+(page<=1?' disabled':'')+'>‹ 上一页</button>');
+  const nums = [];
+  const add = function(n){ if(nums.indexOf(n) < 0) nums.push(n); };
+  add(1); add(pages);
+  for(let k = page - 2; k <= page + 2; k++){ if(k >= 1 && k <= pages) add(k); }
+  nums.sort(function(a,b){ return a-b; });
+  let lastN = 0;
+  nums.forEach(function(n){
+    if(n - lastN > 1) btns.push('<span class="pg-gap">…</span>');
+    btns.push('<button class="pg-btn pg-num'+(n===page?' on':'')+'" data-pg="'+n+'">'+n+'</button>');
+    lastN = n;
+  });
+  btns.push('<button class="pg-btn" data-pg="next"'+(page>=pages?' disabled':'')+'>下一页 ›</button>');
+  const sizes = [10, 20, 50, 100].map(function(n){ return '<option value="'+n+'"'+(n===editorPageSize?' selected':'')+'>'+n+'</option>'; }).join('');
+  return '<div class="pg-row">' + btns.join('') + '</div>' +
+    '<div class="pg-row pg-opts">' +
+      '<span class="pg-info">第 '+page+' / '+pages+' 页 · 共 '+count+' 题</span>' +
+      '<label class="pg-jump">每页 <select id="edPageSize">'+sizes+'</select> 题</label>' +
+      '<label class="pg-jump">跳至 <input type="text" id="edJumpPage" inputmode="numeric" value=""> 页</label>' +
+      '<button class="btn btn-flip mini" id="edJumpGo">跳转</button>' +
+    '</div>';
+}
+function bindPager(pages){
+  const pager = document.getElementById('edPager');
+  if(!pager) return;
+  pager.querySelectorAll('[data-pg]').forEach(function(b){
+    b.onclick = function(){
+      const v = b.dataset.pg;
+      if(v === 'prev'){ if(editorPage > 1) editorPage--; }
+      else if(v === 'next'){ if(editorPage < pages) editorPage++; }
+      else editorPage = Number(v) || 1;
+      editorHitIdx = null;
+      renderEditor();
+    };
+  });
+  const ps = pager.querySelector('#edPageSize');
+  if(ps) ps.onchange = function(){ editorPageSize = Number(ps.value) || 20; editorPage = 1; editorHitIdx = null; renderEditor(); };
+  const go = function(){
+    const inp = pager.querySelector('#edJumpPage');
+    if(!inp) return;
+    const n = parseInt(String(inp.value).replace(/[^\d]/g, ''), 10);
+    if(!n){ toast('输入要跳到的页码'); return; }
+    editorPage = Math.max(1, Math.min(pages, n));
+    editorHitIdx = null;
+    renderEditor();
+  };
+  const jg = pager.querySelector('#edJumpGo');
+  if(jg) jg.onclick = go;
+  const ji = pager.querySelector('#edJumpPage');
+  if(ji) ji.onkeydown = function(e){ if(e.key === 'Enter'){ e.preventDefault(); go(); } };
+}
+function applyEditorSearch(){
+  const text = editorSearchText.trim();
+  const statusEl = document.getElementById('edStatus');
+  if(editorSearchMode === 'num'){
+    if(!text){ editorHitIdx = null; editorPage = 1; renderEditor(); return; }
+    if(!/^\d+$/.test(text)){
+      if(statusEl) statusEl.textContent = '题号请输入数字，例如 12；想按关键词搜，请把左边的筛选切到「按关键词」。';
+      return;
+    }
+    const num = parseInt(text, 10);
+    if(num < 1 || num > editorCards.length){
+      if(statusEl) statusEl.textContent = '题号超出范围：当前共 ' + editorCards.length + ' 题。';
+      return;
+    }
+    const idx = num - 1;
+    if(editorTypeFilter !== 'all' && editorCards[idx].type !== editorTypeFilter){
+      editorTypeFilter = 'all';
+      const tf = document.getElementById('edTypeFilter');
+      if(tf) tf.value = 'all';
+    }
+    const idxs = editorFilteredIdx();
+    const pos = idxs.indexOf(idx);
+    editorPage = Math.floor(Math.max(0, pos) / editorPageSize) + 1;
+    editorHitIdx = idx;
+    renderEditor();
+    return;
+  }
+  editorHitIdx = null;
+  editorPage = 1;
+  renderEditor();
 }
 function renderEditor(){
   const el = document.getElementById('editorList');
-  document.getElementById('editorCount').textContent = '共 '+editorCards.length+' 张卡';
-  if(!editorCards.length){
-    el.innerHTML = '<div class="wb-empty"><h3>还没有卡片</h3><p>用规则识别或手工圈选生成，或点下方手工加一张。</p></div>';
+  const total = editorCards.length;
+  const countEl = document.getElementById('editorCount');
+  const statusEl = document.getElementById('edStatus');
+  const pagerEl = document.getElementById('edPager');
+  const toolbar = document.getElementById('edToolbar');
+  const saveBtn = document.getElementById('btnSaveDeck');
+  const cancelBtn = document.getElementById('btnCancelEdit');
+  const editCnt = document.getElementById('deckEditCnt');
+  renderEditorDeckSelect();
+  if(saveBtn) saveBtn.textContent = editorDeckId ? '💾 保存修改' : '💾 保存卡组并开始练习';
+  if(cancelBtn) cancelBtn.textContent = editorDeckId ? '↩ 放弃修改' : '↩ 放弃草稿';
+  if(editCnt) editCnt.textContent = total ? ' ' + total : '';
+  if(!total){
+    countEl.textContent = '共 0 题';
+    if(statusEl) statusEl.textContent = '';
+    if(toolbar) toolbar.style.display = 'none';
+    if(pagerEl) pagerEl.innerHTML = '';
+    el.innerHTML = '<div class="wb-empty"><h3>还没有卡片</h3><p>在「导入 / 生成」里从文档生成，或点下方「＋ 新增一张卡」手工添加。</p></div>';
     return;
   }
-  el.innerHTML = editorCards.map(function(c, i){
-    const optText = c.type==='choice' ? (c.options||[]).map(function(o){ return o.label+'. '+o.text; }).join('\n') : '';
-    return '<div class="edit-row" data-i="'+i+'">' +
-      '<div class="er-head"><b>#'+(i+1)+'</b>' +
-      '<select data-f="type">' +
-        '<option value="judge"'+(c.type==='judge'?' selected':'')+'>判断题</option>' +
-        '<option value="choice"'+(c.type==='choice'?' selected':'')+'>单选题</option>' +
-        '<option value="qa"'+(c.type==='qa'?' selected':'')+'>问答卡</option>' +
-      '</select>' +
-      '<button class="btn btn-prev mini" data-del="'+i+'" style="margin-left:auto">删除</button></div>' +
-      '<label>题干 / 问题</label><textarea data-f="stem">'+esc(c.stem)+'</textarea>' +
-      (c.type==='choice' ? '<label style="margin-top:8px">选项（每行一个，A. 内容）</label><textarea data-f="options">'+esc(optText)+'</textarea>' : '') +
-      '<div class="er-grid"><div><label>答案'+(c.type==='judge'?'（正确/错误）':(c.type==='choice'?'（选项字母）':''))+'</label>' +
-      '<input type="text" data-f="answer" value="'+esc(c.answer)+'"></div>' +
-      '<div><label>解析（可选）</label><input type="text" data-f="explain" value="'+esc(c.explain||'')+'"></div></div>' +
-      '</div>';
-  }).join('');
-  el.querySelectorAll('.edit-row').forEach(function(row){
-    const i = Number(row.dataset.i);
-    row.querySelectorAll('[data-f]').forEach(function(inp){
-      inp.onchange = function(){
-        const f = inp.dataset.f;
-        if(f==='type'){ editorCards[i].type = inp.value; if(inp.value==='choice' && !editorCards[i].options) editorCards[i].options=[{label:'A',text:''},{label:'B',text:''}]; renderEditor(); }
-        else if(f==='options'){
-          editorCards[i].options = inp.value.split('\n').map(function(line, j){
-            const m = line.trim().match(/^[（(]?([A-H])[）).、．:：]\s*(.+)$/);
-            return m ? {label:m[1].toUpperCase(), text:m[2].trim()} : {label:'ABCDEFGH'[j]||String(j+1), text:line.trim()};
-          }).filter(function(o){ return o.text; });
-        }
-        else editorCards[i][f] = inp.value;
-      };
-    });
-    const del = row.querySelector('[data-del]');
-    if(del) del.onclick = function(){ editorCards.splice(i,1); renderEditor(); };
-  });
+  if(toolbar) toolbar.style.display = '';
+  const idxs = editorFilteredIdx();
+  const filtering = editorTypeFilter !== 'all' || (editorSearchMode === 'kw' && editorSearchText.trim());
+  countEl.textContent = filtering ? '共 ' + total + ' 题 · 筛选出 ' + idxs.length + ' 题' : '共 ' + total + ' 题';
+  const pages = Math.max(1, Math.ceil(idxs.length / editorPageSize));
+  if(editorPage > pages) editorPage = pages;
+  if(editorPage < 1) editorPage = 1;
+  const start = (editorPage - 1) * editorPageSize;
+  const pageIdx = idxs.slice(start, start + editorPageSize);
+  let status = '';
+  if(!idxs.length){
+    status = '没有符合条件的题目' + (editorSearchMode === 'kw' && editorSearchText.trim() ? '（关键词「' + editorSearchText.trim() + '」）' : '') + '，换个关键词或点「清除」。';
+  } else {
+    status = '第 ' + editorPage + ' / ' + pages + ' 页 · 显示第 ' + (start + 1) + '–' + (start + pageIdx.length) + ' 题（共 ' + idxs.length + ' 题）';
+    if(editorHitIdx != null && pageIdx.indexOf(editorHitIdx) >= 0) status = '已定位到第 ' + (editorHitIdx + 1) + ' 题 · ' + status;
+  }
+  if(statusEl) statusEl.textContent = status;
+  if(!pageIdx.length){
+    el.innerHTML = '<div class="wb-empty"><h3>没有符合条件的题目</h3><p>换个关键词，或点「清除」查看全部。</p></div>';
+  } else {
+    el.innerHTML = pageIdx.map(function(i){ return editorRowHTML(editorCards[i], i); }).join('');
+    el.querySelectorAll('.edit-row').forEach(function(row){ bindEditorRow(row); });
+  }
+  if(pagerEl){ pagerEl.innerHTML = renderPagerHTML(editorPage, pages, idxs.length); bindPager(pages); }
+  if(editorHitIdx != null){
+    const hit = el.querySelector('.edit-row[data-i="' + editorHitIdx + '"]');
+    if(hit && hit.scrollIntoView) hit.scrollIntoView({behavior:'smooth', block:'center'});
+  }
 }
 function saveEditorDeck(){
   const title = document.getElementById('editorTitle').value.trim() || '未命名卡组';
+  const isDraft = !editorDeckId;
   let deck;
   try{
     deck = DeckCore.normalizeDeck({
@@ -2353,12 +2654,21 @@ function saveEditorDeck(){
   }catch(e){ toast('保存失败：'+(e.message||e)); return; }
   const i = DB.decks.findIndex(function(d){ return d.id===deck.id; });
   if(i>=0) DB.decks[i] = deck; else DB.decks.push(deck);
-  document.getElementById('editorPanel').style.display = 'none';
-  editorCards = []; editorDeckId = null;
-  applyDeck(deck);
+  editorDirty = false;
+  if(isDraft){
+    editorCards = []; editorDeckId = null; editorSource = '';
+    applyDeck(deck);
+    renderDecks();
+    toast('卡组「'+deck.title+'」已保存（'+deck.cards.length+' 张），已切换');
+    show('practice');
+    return;
+  }
+  if(DB.currentDeckId === deck.id) applyDeck(deck, true);
+  editorCards = cloneCards(deck.cards);
+  editorSource = deck.source || '';
   renderDecks();
-  toast('卡组「'+deck.title+'」已保存（'+deck.cards.length+' 张），已切换');
-  show('practice');
+  renderEditor();
+  toast('已保存修改（'+deck.cards.length+' 张）');
 }
 
 /* ---- 示例文档与 AI 改写提示词 ---- */
@@ -2417,6 +2727,46 @@ const AI_REWRITE_PROMPT_EXAM = [
 ].join('\n');
 
 function bindDecksUI(){
+  Array.prototype.forEach.call(document.querySelectorAll('#deckSubtabs .tab'), function(b){
+    b.onclick = function(){ setDeckSubTab(b.dataset.deckTab); };
+  });
+  document.getElementById('edTypeFilter').onchange = function(){
+    editorTypeFilter = this.value; editorPage = 1; editorHitIdx = null; renderEditor();
+  };
+  document.getElementById('edSearchMode').onchange = function(){
+    editorSearchMode = this.value; editorSearchText = ''; editorHitIdx = null; editorPage = 1;
+    syncEditorControls(); renderEditor();
+  };
+  document.getElementById('edSearchInput').oninput = function(){
+    editorSearchText = this.value; applyEditorSearch();
+  };
+  document.getElementById('edSearchClear').onclick = function(){
+    editorTypeFilter = 'all'; editorPage = 1; editorHitIdx = null; editorSearchText = '';
+    syncEditorControls(); renderEditor();
+  };
+  document.getElementById('edRefresh').onclick = function(){
+    if(editorDirty && !confirm('刷新会丢掉未保存的修改，继续？')) return;
+    if(editorDeckId) loadEditorFromDeck(editorDeckId); else resetEditorView();
+    renderEditor();
+    toast(editorDeckId ? '已从保存的卡组刷新' : '已刷新');
+  };
+  document.getElementById('editorDeckSelect').onchange = function(){
+    const v = this.value;
+    if(editorDirty && !confirm('切换卡组会丢掉未保存的修改，继续？')){ renderEditorDeckSelect(); return; }
+    if(v === '__new__'){
+      editorCards = []; editorDeckId = null; editorSource = '手工编辑'; editorDirty = false;
+      document.getElementById('editorTitle').value = '未命名卡组';
+      resetEditorView(); renderEditor();
+      return;
+    }
+    if(v === '__draft__') return;
+    const d = DB.decks.filter(function(x){ return x.id === v; })[0];
+    if(!d) return;
+    editorCards = cloneCards(d.cards); editorDeckId = d.id; editorSource = d.source || ''; editorDirty = false;
+    document.getElementById('editorTitle').value = d.title;
+    resetEditorView(); renderEditor();
+  };
+  document.getElementById('editorTitle').oninput = function(){ editorDirty = true; };
   document.getElementById('packPrev').onclick = function(){ movePack(-1); };
   document.getElementById('packNext').onclick = function(){ movePack(1); };
   const stageEl = document.getElementById('packStage');
@@ -2537,8 +2887,7 @@ function bindDecksUI(){
       });
     }catch(e){ toast('生成失败：'+(e.message||e)); return; }
     DB.decks.push(deck);
-    document.getElementById('editorPanel').style.display = 'none';
-    editorCards = []; editorDeckId = null;
+    editorCards = []; editorDeckId = null; editorDirty = false;
     applyDeck(deck);
     renderDecks();
     toast('已生成卡组「'+deck.title+'」（'+deck.cards.length+' 张），已切换');
@@ -2553,14 +2902,26 @@ function bindDecksUI(){
     box.style.display = open ? '' : 'none';
     btn.textContent = open ? '收起高级功能' : '🛠 高级：手工圈选变卡';
   };
+  function addManualCard(card){
+    if(!editorCards.length && editorDeckId === null){
+      openEditor([card], document.getElementById('editorTitle').value.trim() || '未命名卡组', null, editorSource || '手工圈选生成');
+      return;
+    }
+    editorCards.push(card);
+    editorDirty = true;
+    editorTypeFilter = 'all'; editorSearchMode = 'num'; editorSearchText = '';
+    editorPage = Math.ceil(editorCards.length / editorPageSize);
+    editorHitIdx = editorCards.length - 1;
+    syncEditorControls();
+    setDeckSubTab('edit');
+    renderEditor();
+  }
   document.getElementById('btnCloze').onclick = function(){
     const ta = document.getElementById('docText');
     const card = DeckCore.clozeCard(ta.value, ta.selectionStart, ta.selectionEnd);
     if(!card){ toast('先在原文里选中要挖空的文字'); return; }
-    if(document.getElementById('editorPanel').style.display==='none'){
-      openEditor([card], document.getElementById('editorTitle').value.trim(), null, editorSource || '手工圈选生成');
-    }else{ editorCards.push(card); renderEditor(); }
-    toast('已添加挖空卡（共 '+editorCards.length+' 张）');
+    addManualCard(card);
+    toast('已添加挖空卡（共 '+editorCards.length+' 张），请在「卡组编辑」里确认');
   };
   document.getElementById('btnQaCard').onclick = function(){
     const ta = document.getElementById('docText');
@@ -2568,21 +2929,33 @@ function bindDecksUI(){
     const stem = document.getElementById('manualStem').value.trim();
     const card = DeckCore.qaCard(stem, sel);
     if(!card){ toast('填问题并在原文里选中答案文字'); return; }
-    if(document.getElementById('editorPanel').style.display==='none'){
-      openEditor([card], document.getElementById('editorTitle').value.trim(), null, editorSource || '手工圈选生成');
-    }else{ editorCards.push(card); renderEditor(); }
+    addManualCard(card);
     document.getElementById('manualStem').value = '';
-    toast('已添加问答卡（共 '+editorCards.length+' 张）');
+    toast('已添加问答卡（共 '+editorCards.length+' 张），请在「卡组编辑」里确认');
   };
   document.getElementById('btnSaveDeck').onclick = saveEditorDeck;
   document.getElementById('btnAddCard').onclick = function(){
     editorCards.push({id:DeckCore.uid('c'), type:'qa', stem:'', answer:'', explain:'', images:[]});
+    editorDirty = true;
+    editorTypeFilter = 'all'; editorSearchMode = 'num'; editorSearchText = '';
+    editorPage = Math.ceil(editorCards.length / editorPageSize);
+    editorHitIdx = editorCards.length - 1;
+    syncEditorControls();
     renderEditor();
   };
   document.getElementById('btnCancelEdit').onclick = function(){
-    if(!confirm('放弃本次编辑？未保存的卡片会丢失。')) return;
-    editorCards = []; editorDeckId = null;
-    document.getElementById('editorPanel').style.display = 'none';
+    if(editorDirty && !confirm('放弃未保存的修改？')) return;
+    if(editorDeckId){
+      loadEditorFromDeck(editorDeckId);
+      renderEditor();
+      toast('已还原为上次保存的内容');
+      return;
+    }
+    editorCards = []; editorDeckId = null; editorSource = ''; editorDirty = false;
+    document.getElementById('editorTitle').value = '';
+    resetEditorView();
+    setDeckSubTab('choose');
+    toast('已放弃草稿');
   };
 }
 
